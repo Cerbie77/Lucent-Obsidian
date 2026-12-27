@@ -1070,7 +1070,7 @@ mod tests {
         let missing: Vec<&str> = KNOWN.iter().map(|&(id, _)| id).filter(|&id| id != "apps" && make(id).is_none()).collect();
         let allowed: Vec<&str> = if lucent_core::win32::power::has_battery() { Vec::new() } else { vec!["battery"] };
         assert_eq!(missing, allowed, "no native widget for {missing:?}");
-        assert_eq!(KNOWN.len(), 68, "the WebView registry has 55 widgets, plus the native folder, device batteries, Gaming Hub, Games, Notifications, Lucent links, Wi-Fi, Desktop, Antigravity, AI Chat, Trending, AI Usage and MiniMax widgets");
+        assert_eq!(KNOWN.len(), 70, "the WebView registry has 55 widgets, plus the native folder, device batteries, Gaming Hub, Games, Notifications, Lucent links, Wi-Fi, Desktop, Antigravity, AI Chat, Trending, AI Usage, MiniMax, Divider and Spacer widgets");
     }
 
     #[test]
