@@ -47,7 +47,8 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
   - Exempted `#seek` from global `ArrowLeft`/`ArrowRight` ±5 s handling so keyboard arrow presses don't double-seek.
 - **Google Trends RSS parsing (`crates/lucent-core/src/providers/trends.rs`)**: Unwrapped `<![CDATA[...]]>` and decoded numeric XML entities (`&#...;` / `&#x...;`) without breaking unbound `<ht:*>` prefixes; sliced the UTF-16 registry buffer to `size / 2` in `country()`.
 - **NSIS `/WIPEDATA` uninstall check (`packaging/nsis/installer.nsi`)**: Added `un.HasMsiLucent` to check `HKLM` for the machine-wide MSI edition of Lucent (in addition to `HKCU`) before removing `%APPDATA%\lucent`.
-- **Diagnostics summary cache key (`crates/lucent-app/src/diag.rs`)**: Included `capture_visible` in the 2 s cache key so toggling screenshot visibility updates the Diagnostics row immediately.
+- **Diagnostics summary cache key (`crates/lucent-app/src/diag.rs`)**: Included `capture_visible` and `gpu_line()` in the 2 s cache key so toggling screenshot visibility or GPU preference updates Diagnostics immediately.
+- **Stale GPU list on processor switch (`crates/lucent-app/src/diag.rs`, `crates/lucent-app/src/main.rs`)**: Added `diag::clear_gpus()` and called it when `gpu_preference` changes so **Settings > Advanced > GPU > In use** only lists the active adapter instead of accumulating previously used GPUs.
 - **Rust 2024 binding mode (`crates/lucent-core/src/win32/power.rs`)**: Removed redundant `ref mut` inside implicitly-borrowing `as_mut()` pattern in `poll_warning()`.
 
 ### Security & Reliability
@@ -62,6 +63,6 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 - **API poller bounds (`crates/lucent-core/src/providers/api_poller.rs`)**: Added a 10 s `connect_timeout` on `CLIENT` and capped `send_json()` reads at 8 MiB.
 
 ### Build Hygiene
-- **Release script (`scripts/build-release.ps1`)**: Preferred a globally installed `tauri` CLI when `-Sign` is passed, falling back to `npx --no-install tauri signer sign`.
+- **Release script (`scripts/build-release.ps1`)**: Preferred a globally installed `tauri` CLI when `-Sign` is passed, falling back to `npx --yes @tauri-apps/cli signer sign`, and added `-Repo` (default `Cerbie77/Lucent-Obsidian`).
 - **Automated GitHub Release workflow (`.github/workflows/release.yml`)**: Builds, tests, computes SHA-256 notes, and publishes the NSIS installer automatically on `v*` tag pushes or manual dispatch.
 - **Informational Clippy check (`.github/workflows/build.yml`)**: Runs `cargo clippy --workspace --exclude glyphon --all-targets` (`continue-on-error: true`) in CI to surface lints without blocking builds.

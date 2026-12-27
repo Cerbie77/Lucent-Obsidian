@@ -22,6 +22,10 @@ pub fn note_gpu(name: &str, backend: &str, kind: &str, driver: &str, driver_info
     }
 }
 
+pub fn clear_gpus() {
+    GPUS.lock().clear();
+}
+
 /// The adapters in use, « name (type) »; « — » before the first device.
 pub fn gpu_line() -> String {
     let g = GPUS.lock();
@@ -63,7 +67,7 @@ pub fn screens_line(monitors: &[Value]) -> String {
 pub fn summary(s: &Settings, lang: Lang) -> Vec<(String, String)> {
     static CACHE: Mutex<Option<(Instant, String, Vec<(String, String)>)>> = Mutex::new(None);
     let mut cache = CACHE.lock();
-    let key = format!("{}|{}|{}", s.theme, lang.code(), s.capture_visible);
+    let key = format!("{}|{}|{}|{}", s.theme, lang.code(), s.capture_visible, gpu_line());
     if let Some((at, cached_key, rows)) = cache.as_ref() {
         if at.elapsed() < Duration::from_secs(2) && *cached_key == key {
             return rows.clone();
