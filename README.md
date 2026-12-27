@@ -64,6 +64,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **NSIS `/WIPEDATA` uninstall**: checks `HKLM` MSI `Lucent` in addition to `HKCU` before removing `%APPDATA%\lucent`.
 - **Diagnostics summary cache key**: includes `capture_visible` and the active GPU list, and switching GPU preference now clears stale adapters from `diag::GPUS` so **In use** only shows the active processor.
 - **Scrollable Settings sidebar**: replaced `ui.clipped` with `ui.scroll` on the Settings left navigation list so **Advanced** and **About** are always reachable on shorter or high-DPI windows.
+- **In-app update notifications (taskbar & Settings)**: fires a one-click **Update now** toast when a new release is found, shows a green indicator dot on the taskbar **Start** button, and marks both the Settings version chip and **About** tab row with a green dot.
 - **Rust 2024 binding mode fix**: removed redundant `ref mut` inside `power::poll_warning()` so `lucent-core` compiles cleanly under edition 2024.
 
 ### Security & Reliability

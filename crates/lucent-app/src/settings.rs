@@ -2574,7 +2574,8 @@ impl State {
         self.hot.clear();
         let secrets = std::mem::take(&mut self.secrets);
         let c = Ctx { lang, data, secrets: &secrets };
-        self.sidebar(ui, r, s, p, lang);
+        let update_ready = matches!(text(data.get("update"), "state"), "available" | "downloading" | "verified" | "failed");
+        self.sidebar(ui, r, s, p, lang, update_ready);
         self.pane(ui, r, s, &c, p);
         self.secrets = secrets;
         // A press outside the focused control commits its edit and leaves it.
@@ -2589,7 +2590,7 @@ impl State {
         }
     }
 
-    fn sidebar(&mut self, ui: &mut Ui, r: [f32; 4], s: &mut Settings, p: &mut Pending, lang: Lang) {
+    fn sidebar(&mut self, ui: &mut Ui, r: [f32; 4], s: &mut Settings, p: &mut Pending, lang: Lang, update_ready: bool) {
         let t = ui.t().clone();
         // Matte see-through column: the window's frosted glass shows, only a faint veil on it; the pane beside it
         // carries the solid surface (System Settings: tinted sidebar, opaque content).
@@ -2619,6 +2620,9 @@ impl State {
         let vx = ui.at(sb, pad + tw + 32.0, vw);
         ui.quad(Quad::new(vx, ty - 9.0, vw, 18.0, veil(&t, 0.06)).radius(9.0).border(1.0, veil(&t, 0.1)));
         ui.label_ltr(&v, 10.5, 600, vx, vw, ty, Align::Center, t.muted);
+        if update_ready {
+            ui.quad(Quad::new(vx + vw - 3.0, ty - 10.0, 7.0, 7.0, theme::rgba(0x34, 0xC7, 0x59, 1.0)).radius(3.5));
+        }
         let f = [ui.at(sb, pad, iw), ty + 24.0, iw, FIELD_H];
         let focused = self.focus == Some(Focus::Search);
         ui.text_field(f, &self.query, tr(lang, "settings.search"), focused.then_some(&mut self.caret), 12.5);
@@ -2682,6 +2686,9 @@ impl State {
                             }
                             let lw = row[2] - 44.0;
                             ui.label(tab_label(lang, tab), 12.5, if on { 600 } else { 500 }, ui.at(row, 36.0, lw), lw, y + 16.0, Align::Start, t.text);
+                            if tab == Tab::About && update_ready {
+                                ui.quad(Quad::new(ui.at(row, row[2] - 18.0, 7.0), y + 12.5, 7.0, 7.0, theme::rgba(0x34, 0xC7, 0x59, 1.0)).radius(3.5));
+                            }
                             if ui.clicked(row) {
                                 pick = Some(tab);
                             }

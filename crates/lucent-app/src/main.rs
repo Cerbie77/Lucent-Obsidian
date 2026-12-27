@@ -5227,6 +5227,26 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::Data(topic, v) => {
+                if topic == "update" && widgets::data::text(&v, "state") == "available" {
+                    let ver = widgets::data::text(&v["release"], "version");
+                    if !ver.is_empty() {
+                        static NOTIFIED: parking_lot::Mutex<String> = parking_lot::Mutex::new(String::new());
+                        let mut last = NOTIFIED.lock();
+                        if last.as_str() != ver {
+                            *last = ver.to_string();
+                            drop(last);
+                            let title = i18n::native(self.lang, i18n::Text::UpdateAvailable).replace("{version}", ver);
+                            let t = toast::Toast {
+                                action_label: Some(i18n::bi(self.lang, "Mettre à jour", "Update now").into()),
+                                action: Some(toast::ToastAction::Window { label: "update-now".into() }),
+                                secondary_label: Some(i18n::ui(self.lang, "settings.title").into()),
+                                secondary_action: Some(toast::ToastAction::Window { label: "settings".into() }),
+                                ..toast::Toast::new(&format!("update-{ver}"), "success", &title, Some(i18n::bi(self.lang, "Nouvelle version disponible sur votre fork.", "A new release is ready to install.")))
+                            };
+                            self.toast(event_loop, t.lasting(15_000));
+                        }
+                    }
+                }
                 if topic == "lyrics" {
                     if let Some(is) = &mut self.island {
                         is.apply(&topic, v.clone());

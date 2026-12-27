@@ -2364,6 +2364,13 @@ impl Dock {
         let mut p = Painter::new(s, self.window);
         self.paint_clear_capsules(&mut p);
         self.paint_start(&mut p, hovered.as_ref());
+        if matches!(widgets::data::text(self.widgets.data.get("update"), "state"), "available" | "downloading" | "verified" | "failed") {
+            if let Some(node) = self.layout.get(Node::Start) {
+                let sr = self.rect_of(&Key::Start, node.w);
+                let dx = if self.rtl() { sr[0] - 1.0 } else { sr[0] + sr[2] - 7.0 };
+                p.quad(Quad::new(dx, sr[1] - 1.0, 8.0, 8.0, [0.20, 0.78, 0.35, 1.0]).radius(4.0).border(1.5, [0.0, 0.0, 0.0, 0.45]));
+            }
+        }
         match self.strip_window(0) {
             Some((x, w)) => {
                 let pill = self.pill();

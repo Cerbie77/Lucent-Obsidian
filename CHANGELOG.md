@@ -50,6 +50,7 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 - **Diagnostics summary cache key (`crates/lucent-app/src/diag.rs`)**: Included `capture_visible` and `gpu_line()` in the 2 s cache key so toggling screenshot visibility or GPU preference updates Diagnostics immediately.
 - **Stale GPU list on processor switch (`crates/lucent-app/src/diag.rs`, `crates/lucent-app/src/main.rs`)**: Added `diag::clear_gpus()` and called it when `gpu_preference` changes so **Settings > Advanced > GPU > In use** only lists the active adapter instead of accumulating previously used GPUs.
 - **Scrollable Settings sidebar (`crates/lucent-app/src/settings.rs`)**: Replaced `ui.clipped` with `ui.scroll(NAV_SCROLL, ...)` on the left navigation list so lower tabs (**Advanced**, **About**) are never cut off on shorter windows or higher DPI scales.
+- **In-app update notifications (`crates/lucent-app/src/toast.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/settings.rs`)**: Fires a toast notification once per new version with one-click **Update now** (`ToastAction::Window { label: "update-now" }`) and **Settings** actions, adds a green indicator dot on the taskbar **Start** button, and marks both the Settings header version pill and the **About** sidebar row with a green dot when an update is available.
 - **Rust 2024 binding mode (`crates/lucent-core/src/win32/power.rs`)**: Removed redundant `ref mut` inside implicitly-borrowing `as_mut()` pattern in `poll_warning()`.
 
 ### Security & Reliability
