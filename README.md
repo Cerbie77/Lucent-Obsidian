@@ -129,15 +129,19 @@ Unsigned Windows installers are occasionally flagged by heuristics. These are th
 
 The app never reads or writes another program's memory and injects no code.
 
-## Upstream & Credits
+## Upstream, Contributors & Credits
+
+Special thanks to **[Ayoub-Yone](https://github.com/Ayoub-Yone)**, the original creator of Lucent Obsidian.
 
 Upstream project links: [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) · [Discord](https://discord.gg/y2U57CQ5CC) · [Ko-fi (Ayoub-Yone)](https://ko-fi.com/ayoubyone)
 
-Code in upstream Lucent Obsidian came from these contributors:
+Fork support: [Cerbie77/Lucent-Obsidian](https://github.com/Cerbie77/Lucent-Obsidian) · [Buy Me a Coffee (Cerbie77)](https://buymeacoffee.com/cerbie77)
 
-[levox00](https://github.com/levox00) · [Torfiy](https://github.com/Torfiy) · [74benet](https://github.com/74benet) · [xzcrpw](https://github.com/xzcrpw) · [Rutra09](https://github.com/Rutra09) · [gomeslxy](https://github.com/gomeslxy) · [QJChen-CN](https://github.com/QJChen-CN) · [enwying](https://github.com/enwying)
+Code in Lucent Obsidian came from these contributors:
 
-Thanks to everyone who reported bugs and tested fixes upstream:
+[Ayoub-Yone](https://github.com/Ayoub-Yone) · [levox00](https://github.com/levox00) · [Torfiy](https://github.com/Torfiy) · [74benet](https://github.com/74benet) · [xzcrpw](https://github.com/xzcrpw) · [Rutra09](https://github.com/Rutra09) · [gomeslxy](https://github.com/gomeslxy) · [QJChen-CN](https://github.com/QJChen-CN) · [enwying](https://github.com/enwying)
+
+Thanks to **[Ayoub-Yone](https://github.com/Ayoub-Yone)** and everyone who reported bugs and tested fixes upstream:
 
 [antocaffa](https://github.com/antocaffa) · [Danat3](https://github.com/Danat3) · [danielc1304](https://github.com/danielc1304) · [DejaVuDarren](https://github.com/DejaVuDarren) · [dxrksin](https://github.com/dxrksin) · [F1nty-tech](https://github.com/F1nty-tech) · [gethetheh](https://github.com/gethetheh) · [IMMENSE-BUILDER](https://github.com/IMMENSE-BUILDER) · [Itsdawid14](https://github.com/Itsdawid14) · [knmaomao](https://github.com/knmaomao) · [Mete682](https://github.com/Mete682) · [mitoisgrowing](https://github.com/mitoisgrowing) · [ppholl](https://github.com/ppholl) · [SifouByte](https://github.com/SifouByte) · [tideter](https://github.com/tideter) · [TotallyNotSeif](https://github.com/TotallyNotSeif) · [worldwide22](https://github.com/worldwide22) · [xoteqh](https://github.com/xoteqh) · [zoyadzaka](https://github.com/zoyadzaka)
 
