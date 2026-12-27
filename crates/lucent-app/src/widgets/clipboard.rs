@@ -185,21 +185,29 @@ impl DockWidget for Clipboard {
                     let id = num(i, "id").unwrap_or(0.0) as u64;
                     let hovered = ui.hovered(b);
                     let btn = 24.0;
-                    let url = (text(i, "kind") != "image").then(|| web_url(text(i, "text"))).flatten();
-                    let open_b = [ui.at(b, b[2] - 6.0 - 3.0 * btn - 4.0, btn), ry + 6.0, btn, btn];
+                    let is_image = text(i, "kind") == "image";
+                    let url = (!is_image).then(|| web_url(text(i, "text"))).flatten();
+                    let open_b = [ui.at(b, b[2] - 6.0 - 4.0 * btn - 6.0, btn), ry + 6.0, btn, btn];
+                    let copy_b = [ui.at(b, b[2] - 6.0 - 3.0 * btn - 4.0, btn), ry + 6.0, btn, btn];
                     let pin_b = [ui.at(b, b[2] - 6.0 - 2.0 * btn - 2.0, btn), ry + 6.0, btn, btn];
                     let del_b = [ui.at(b, b[2] - 6.0 - btn, btn), ry + 6.0, btn, btn];
-                    let on_buttons = ui.hovered(pin_b) || ui.hovered(del_b) || (url.is_some() && ui.hovered(open_b));
+                    let on_buttons = ui.hovered(pin_b) || ui.hovered(del_b) || (!is_image && ui.hovered(copy_b)) || (url.is_some() && ui.hovered(open_b));
                     if hovered {
                         let c = cx.theme.card_hover;
                         ui.quad(Quad::new(b[0], b[1], b[2], b[3], c).radius(8.0));
                     }
                     let x = 8.0;
-                    let reserved = if url.is_some() { 3.0 * btn + 18.0 } else { 2.0 * btn + 16.0 };
+                    let reserved = if is_image {
+                        2.0 * btn + 16.0
+                    } else if url.is_some() {
+                        4.0 * btn + 20.0
+                    } else {
+                        3.0 * btn + 18.0
+                    };
                     let w = b[2] - x - reserved;
                     let at = num(i, "at").unwrap_or(0.0) as i64;
                     let when = chrono::Local.timestamp_millis_opt(at).single().map(|t| format::time(cx.lang, &tf, &t)).unwrap_or_default();
-                    if text(i, "kind") == "image" {
+                    if is_image {
                         let thumb = text(i, "thumb");
                         let tr = [ui.at(b, x, 96.0), ry + 6.0, 96.0, 54.0];
                         ui.quad(Quad::new(tr[0], tr[1], tr[2], tr[3], track).radius(6.0));
@@ -217,7 +225,7 @@ impl DockWidget for Clipboard {
                         }
                         ui.label(&meta, 10.5, 400, ui.at(b, x, w), w, ry + 31.0, Align::Start, faint);
                     }
-                    // Open URL / pin / delete show on hover (pinned items keep the pin visible).
+                    // Open URL / copy text / pin / delete show on hover (pinned items keep the pin visible).
                     if hovered {
                         if let Some(link) = url {
                             if ui.icon_button(open_b, glyph::OPEN, 12.0, cx.theme.accent, None) {
@@ -226,6 +234,12 @@ impl DockWidget for Clipboard {
                                 ui.act(Act::Open(link.to_string()));
                                 ui.close_flyout = true;
                             }
+                        }
+                        if !is_image && ui.icon_button(copy_b, glyph::COPY, 12.0, muted_c, None) {
+                            ui.input.release = None;
+                            ui.input.press_at = None;
+                            crate::overlay::set_clipboard_text(text(i, "text"));
+                            ui.close_flyout = true;
                         }
                     }
                     let pinned = flag(i, "pinned");

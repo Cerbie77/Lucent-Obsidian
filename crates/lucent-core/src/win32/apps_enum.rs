@@ -1642,6 +1642,52 @@ pub fn close_window(hwnd: i64) -> Result<(), String> {
     unsafe { PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0)) }.map_err(|e| e.to_string())
 }
 
+/// Quick window tiling target within its monitor's work area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Snap {
+    Left,
+    Right,
+    Maximize,
+    Center,
+}
+
+/// Tiles or centers an open app window within its current monitor's work area.
+pub fn snap_window(hwnd: i64, mode: Snap) -> Result<(), String> {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow};
+    if !listed(hwnd) {
+        return Err("window is not an open app window".into());
+    }
+    let h = HWND(hwnd as isize as *mut core::ffi::c_void);
+    if mode == Snap::Maximize {
+        unsafe {
+            let _ = ShowWindow(h, SW_MAXIMIZE);
+        }
+        return Ok(());
+    }
+    let mon = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    if !unsafe { GetMonitorInfoW(mon, &mut info) }.as_bool() {
+        return Err("could not read monitor work area".into());
+    }
+    let wa = info.rcWork;
+    let (ww, wh) = (wa.right - wa.left, wa.bottom - wa.top);
+    let (x, y, w, ht) = match mode {
+        Snap::Left => (wa.left, wa.top, ww / 2, wh),
+        Snap::Right => (wa.left + ww / 2, wa.top, ww - ww / 2, wh),
+        Snap::Center => {
+            let (cw, ch) = ((ww * 7) / 10, (wh * 7) / 10);
+            (wa.left + (ww - cw) / 2, wa.top + (wh - ch) / 2, cw, ch)
+        }
+        Snap::Maximize => unreachable!(),
+    };
+    unsafe {
+        let _ = ShowWindow(h, SW_RESTORE);
+        SetWindowPos(h, None, x, y, w, ht, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Brings `hwnd` in front of every other app. Windows often refuses SetForegroundWindow from the dock (the click's
 /// foreground right is spent, or the genie restores on its own thread) and only flashes the button: then we share the
 /// foreground thread's input state, and if Windows still says no, lift the window above every non-topmost one anyway.

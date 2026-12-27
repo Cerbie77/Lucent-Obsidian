@@ -174,6 +174,7 @@ pub enum Command {
     Focus(i64),
     PreviewAction(preview_actions::Target, PreviewAction),
     Close(Vec<i64>),
+    Snap(Vec<i64>, lucent_core::win32::apps_enum::Snap),
     /// One of the Win+X tools (`menu::TOOLS`).
     Tool(usize),
     /// A row of an app's jump list: what its icon launches, and the row.
@@ -4071,6 +4072,10 @@ impl Dock {
             (Action::NewWindow, Some(a)) => a.launch_path.clone().map(Command::NewWindow),
             (Action::RunAsAdmin, Some(a)) => a.launch_path.clone().map(Command::RunAsAdmin),
             (Action::Close, Some(a)) => Some(Command::Close(a.windows.iter().map(|w| w.hwnd).collect())),
+            (Action::SnapLeft, Some(a)) => Some(Command::Snap(a.windows.iter().map(|w| w.hwnd).collect(), lucent_core::win32::apps_enum::Snap::Left)),
+            (Action::SnapRight, Some(a)) => Some(Command::Snap(a.windows.iter().map(|w| w.hwnd).collect(), lucent_core::win32::apps_enum::Snap::Right)),
+            (Action::SnapMaximize, Some(a)) => Some(Command::Snap(a.windows.iter().map(|w| w.hwnd).collect(), lucent_core::win32::apps_enum::Snap::Maximize)),
+            (Action::SnapCenter, Some(a)) => Some(Command::Snap(a.windows.iter().map(|w| w.hwnd).collect(), lucent_core::win32::apps_enum::Snap::Center)),
             (Action::Jump(i), Some(a)) => Self::shell_target(a).zip(self.jump.get(i).cloned()).map(|(target, item)| Command::Jump(target, item)),
             (Action::EndTask, Some(a)) => (!a.windows.is_empty()).then(|| Command::Kill(a.windows.iter().map(|w| w.hwnd).collect())),
             (Action::Pin, Some(a)) => a.launch_path.clone().map(|target| Command::Pin { target, name: a.name.clone(), icon_key: a.icon_key.clone() }),
@@ -5230,7 +5235,7 @@ mod tests {
         d.frame(0.016, &mut Fixed, 1.0);
         d.set_window(1920.0, d.window_height());
         let menu = d.menu.clone().expect("open");
-        assert_eq!(menu.entries.iter().map(|e| e.action).collect::<Vec<_>>(), [Action::NewWindow, Action::RunAsAdmin, Action::Close, Action::EndTask, Action::Unpin, Action::UnpinStart, Action::AppIcon, Action::Uninstall]);
+        assert_eq!(menu.entries.iter().map(|e| e.action).collect::<Vec<_>>(), [Action::NewWindow, Action::RunAsAdmin, Action::SnapLeft, Action::SnapRight, Action::SnapMaximize, Action::SnapCenter, Action::Close, Action::EndTask, Action::Unpin, Action::UnpinStart, Action::AppIcon, Action::Uninstall]);
         let row = menu.rows[menu.entries.iter().position(|e| e.action == Action::Close).expect("a close row")];
         assert_eq!(click(&mut d, Button::Left, (row[0] + 10.0, row[1] + 10.0)), Some(Command::Close(vec![8, 9])));
         assert!(d.menu.is_none());

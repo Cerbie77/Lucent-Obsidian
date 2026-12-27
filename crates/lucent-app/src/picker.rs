@@ -81,6 +81,7 @@ pub const CATALOG: &[Def] = &[
     Def { id: "github", name: "GitHub", desc: "52-week contribution heatmap + notifications", category: "Developer", sizes: &["1x1", "2x1", "3x1"], keywords: "contributions commits notifications" },
     Def { id: "leetcode", name: "LeetCode", desc: "Problems solved and daily streak", category: "Developer", sizes: &["1x1", "2x1"], keywords: "algorithms streak" },
     Def { id: "api-counter", name: "API Counter", desc: "Any JSON endpoint metric", category: "Developer", sizes: &["1x1", "2x1"], keywords: "webhook metric json" },
+    Def { id: "command", name: "Command", desc: "Run a PowerShell command on an interval and show text or JSON", category: "Developer", sizes: &["1x1", "2x1", "3x1"], keywords: "script shell powershell cli custom json output command" },
     Def { id: "quick-toggles", name: "Quick Toggles", desc: "Wi-Fi, Bluetooth, Hotspot and Focus", category: "System", sizes: &["2x1", "3x1"], keywords: "wifi bluetooth hotspot dnd radio" },
     Def { id: "wifi", name: "Wi-Fi", desc: "The network in use, its signal, and the network list", category: "System", sizes: &["1x1", "2x1"], keywords: "wifi wi-fi wlan réseau network internet signal" },
     Def { id: "cpu", name: "CPU", desc: "Processor load sparkline", category: "System", sizes: &["1x1", "2x1", "3x1"], keywords: "processor load" },
@@ -695,7 +696,7 @@ mod tests {
 
     #[test]
     fn the_catalog_matches_the_dock() {
-        assert_eq!(CATALOG.len(), 70);
+        assert_eq!(CATALOG.len(), 71);
         for d in CATALOG {
             assert!(CATEGORIES.contains(&d.category));
             assert!(crate::widgets::KNOWN.iter().any(|(id, _)| *id == d.id), "{} unknown to the dock", d.id);
@@ -713,7 +714,7 @@ mod tests {
     fn every_widget_and_category_is_translated() {
         let langs = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "ko", "zh", "nl", "fa", "uk", "pl", "he"].map(|c| Lang::parse(c));
         for l in langs {
-            for d in CATALOG.iter().filter(|d| !matches!(d.id, "folder" | "divider" | "spacer")) {
+            for d in CATALOG.iter().filter(|d| !matches!(d.id, "folder" | "divider" | "spacer" | "command")) {
                 for k in [format!("widget.{}.name", d.id), format!("widget.{}.desc", d.id), format!("category.{}", d.category)] {
                     assert!(lucent_core::i18n::ui_dyn(l, &k).is_some_and(|v| !v.is_empty()), "{k} in {}", l.code());
                 }

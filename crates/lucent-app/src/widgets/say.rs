@@ -354,8 +354,52 @@ pub fn rows(q: &str, lang: Lang) -> Vec<Say> {
     })
 }
 
+/// Parses quick power timer phrases: "shutdown in 30", "restart in 15 min", "cancel timer".
+fn power_timer(q: &str, lang: Lang) -> Option<Say> {
+    let f = fold(q);
+    let trimmed = f.trim();
+    if matches!(trimmed, "cancel timer" | "cancel shutdown" | "cancel restart" | "abort shutdown" | "annuler minuteur" | "annuler le minuteur" | "annuler arret" | "annuler redemarrage") {
+        return Some(Say {
+            title: bi(lang, "Annuler le minuteur d'arrêt", "Cancel power timer").to_string(),
+            act: Act::Power(PowerAction::CancelShutdown),
+            confirm: false,
+        });
+    }
+    let parse_mins = |rest: &str| -> Option<u32> {
+        let mut s = rest.trim();
+        for suffix in ["minutes", "minute", "mins", "min", "m"] {
+            if let Some(stripped) = s.strip_suffix(suffix) {
+                s = stripped.trim();
+                break;
+            }
+        }
+        let n: u32 = s.parse().ok()?;
+        (1..=1440).contains(&n).then_some(n)
+    };
+    for prefix in ["shutdown in ", "shut down in ", "power off in ", "arreter dans ", "arret dans ", "eteindre dans "] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            if let Some(mins) = parse_mins(rest) {
+                let title = bi(lang, "Arrêter dans {n} min", "Shut down in {n} min").replace("{n}", &mins.to_string());
+                return Some(Say { title, act: Act::Power(PowerAction::ShutdownIn(mins)), confirm: true });
+            }
+        }
+    }
+    for prefix in ["restart in ", "reboot in ", "redemarrer dans "] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            if let Some(mins) = parse_mins(rest) {
+                let title = bi(lang, "Redémarrer dans {n} min", "Restart in {n} min").replace("{n}", &mins.to_string());
+                return Some(Say { title, act: Act::Power(PowerAction::RestartIn(mins)), confirm: true });
+            }
+        }
+    }
+    None
+}
+
 /// The commands the text says (none most of the time: an app or file name).
 fn says(q: &str, lang: Lang) -> Vec<Say> {
+    if let Some(timer) = power_timer(q, lang) {
+        return vec![timer];
+    }
     let s = parse(q);
     // « n'éteins pas le PC » does nothing. A lone known word must be the whole query; two allow two unknown words.
     if s.has.is_empty() || s.is(Not) || s.unknown > if s.has.len() >= 2 { 2 } else { 0 } {
@@ -726,5 +770,20 @@ mod tests {
         let w = web("cherche recette de crepes sur youtube", Lang::Fr).unwrap();
         assert_eq!(w.act, Act::Open("https://www.youtube.com/results?search_query=recette%20de%20crepes".into()));
         assert!(web("ouvre spotify", Lang::Fr).is_none());
+    }
+
+    #[test]
+    fn power_timer_phrases_parse_and_confirm() {
+        let s = says("shutdown in 30 min", Lang::En);
+        assert_eq!(s[0].act, Act::Power(PowerAction::ShutdownIn(30)));
+        assert!(s[0].confirm);
+        let r = says("restart in 15", Lang::En);
+        assert_eq!(r[0].act, Act::Power(PowerAction::RestartIn(15)));
+        assert!(r[0].confirm);
+        let c = says("cancel timer", Lang::En);
+        assert_eq!(c[0].act, Act::Power(PowerAction::CancelShutdown));
+        assert!(!c[0].confirm);
+        assert!(power_timer("shutdown in 0", Lang::En).is_none());
+        assert!(power_timer("shutdown in 9999", Lang::En).is_none());
     }
 }

@@ -2806,7 +2806,11 @@ impl State {
                 let notes = update_notes(v).len() as f32;
                 46.0 + if notes > 0.0 { notes * 18.0 + 6.0 } else { 0.0 } + if text(v, "state") == "downloading" { 14.0 } else { 0.0 }
             }
-            Custom::Diagnostics => crate::diag::summary(s, c.lang).len() as f32 * 22.0 + 10.0 + PILL_H,
+            Custom::Diagnostics => {
+                let tail = lucent_core::diagnostics::exit_log_tail(5);
+                let tail_h = if tail.is_empty() { 0.0 } else { 20.0 + tail.len() as f32 * 16.0 + 8.0 };
+                crate::diag::summary(s, c.lang).len() as f32 * 22.0 + tail_h + 10.0 + PILL_H
+            }
             Custom::Screens => if s.bars_per_screen && self.screens > 1 { PILL_H } else { 0.0 },
             Custom::TraySize => 28.0,
             Custom::BarColor => looks::PICKER_H,
@@ -3616,7 +3620,22 @@ impl State {
                     let vw = r[2] - lw - 12.0;
                     ui.label(value, 12.0, 500, ui.at(r, lw + 12.0, vw), vw, cy, Align::Start, t.text);
                 }
-                let y = r[1] + rows.len() as f32 * 22.0 + 10.0;
+                let mut y = r[1] + rows.len() as f32 * 22.0;
+                let tail = lucent_core::diagnostics::exit_log_tail(5);
+                if !tail.is_empty() {
+                    let profile = std::env::var("USERPROFILE").ok();
+                    let user = std::env::var("USERNAME").ok();
+                    y += 4.0;
+                    ui.label(lucent_core::i18n::bi(lang, "Journal récent (exit.log)", "Recent log (exit.log)"), 11.0, 600, r[0], r[2], y + 8.0, Align::Start, t.muted);
+                    y += 20.0;
+                    for line in &tail {
+                        let clean = lucent_core::diagnostics::sanitize(line, profile.as_deref(), user.as_deref());
+                        ui.label(&clean, 10.5, 400, r[0], r[2], y + 7.0, Align::Start, t.faint);
+                        y += 16.0;
+                    }
+                    y += 4.0;
+                }
+                y += 10.0;
                 let items = [
                     (native(lang, Text::DiagExport).to_string(), None, true),
                     (lucent_core::i18n::bi(lang, "Copier le résumé", "Copy summary").to_string(), None, false),

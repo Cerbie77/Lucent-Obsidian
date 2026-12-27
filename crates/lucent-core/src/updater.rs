@@ -153,6 +153,37 @@ pub fn download_path(version: &str) -> PathBuf {
     std::env::temp_dir().join(format!("LucentObsidian_{safe}_x64-setup.exe"))
 }
 
+/// Directory holding the previous verified installer for one-click rollback.
+pub fn previous_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("lucent-obsidian")
+        .join("updates")
+}
+
+/// Saves a verified installer copy and its version for optional rollback.
+pub fn save_previous(version: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let dir = previous_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let exe = dir.join("previous-setup.exe");
+    std::fs::write(&exe, bytes).map_err(|e| e.to_string())?;
+    let safe: String = version.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')).collect();
+    std::fs::write(dir.join("previous-version.txt"), safe).map_err(|e| e.to_string())?;
+    Ok(exe)
+}
+
+/// Returns `(version, installer_path)` if a previously verified installer is saved locally.
+pub fn previous_installer() -> Option<(String, PathBuf)> {
+    let dir = previous_dir();
+    let exe = dir.join("previous-setup.exe");
+    if !exe.is_file() {
+        return None;
+    }
+    let version = std::fs::read_to_string(dir.join("previous-version.txt")).ok().unwrap_or_default().trim().to_string();
+    Some((version, exe))
+}
+
 /// Downloads the installer, reporting `(received, total)` as it comes, then checks its SHA-256 and, with `signed`,
 /// its signature (`signed(bytes, base64 .sig)`, against `PUBKEY`). The file is written only once both match; a failed
 /// check leaves nothing on disk.
@@ -184,6 +215,7 @@ pub async fn download(r: &Release, progress: impl Fn(u64, Option<u64>), signed: 
     };
     verify(&bytes, r)?;
     signed(&bytes, &r.signature)?;
+    let _ = save_previous(&r.version, &bytes);
     let path = download_path(&r.version);
     std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
     Ok(path)
@@ -288,5 +320,6 @@ mod tests {
     fn downloads_are_named_after_the_installer() {
         assert!(download_path("0.2.0").ends_with("LucentObsidian_0.2.0_x64-setup.exe"));
         assert!(download_path("..\\..\\evil").ends_with("LucentObsidian_....evil_x64-setup.exe"));
+        assert!(previous_dir().ends_with("updates"));
     }
 }

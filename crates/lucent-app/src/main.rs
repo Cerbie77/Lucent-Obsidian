@@ -743,6 +743,7 @@ fn run(cmd: Command, icon: Option<[i32; 4]>, wake: Sender<()>) {
             Command::Activate(hwnd) => genie::activate_window(*hwnd, icon),
             Command::Focus(hwnd) => window_previews::focus(*hwnd),
             Command::Close(hwnds) => hwnds.iter().map(|&h| apps_enum::close_window(h)).collect(),
+            Command::Snap(hwnds, mode) => hwnds.iter().map(|&h| apps_enum::snap_window(h, *mode)).collect(),
             Command::Kill(hwnds) => kill_windows(hwnds),
             Command::Reveal(target) => app_search::open_path(target),
             // Quoted, as Explorer's own « Copy as path » gives it.

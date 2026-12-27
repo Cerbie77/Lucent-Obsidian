@@ -12,6 +12,11 @@ pub enum Action {
     /// « Exécuter en tant qu'administrateur » (Windows asks through its UAC prompt).
     RunAsAdmin,
     Close,
+    /// Quick window tiling actions on an open app.
+    SnapLeft,
+    SnapRight,
+    SnapMaximize,
+    SnapCenter,
     /// « Fin de tâche »: ends the app's processes, like Task Manager (the middle click does the same).
     EndTask,
     Pin,
@@ -223,6 +228,7 @@ impl Action {
             Action::Shutdown | Action::ShutdownConfirm => "power",
             Action::Shutdown15 | Action::Shutdown30 | Action::Shutdown60 | Action::Restart15 | Action::Restart30 | Action::Restart60 => "timer",
             Action::ShutdownCancel => "x",
+            Action::SnapLeft | Action::SnapRight | Action::SnapMaximize | Action::SnapCenter => "layout-grid",
             Action::PosBottom | Action::PosTop | Action::PosLeft | Action::PosRight | Action::StartSquare | Action::StartCircle | Action::StartOval => return None,
         })
     }
@@ -253,8 +259,12 @@ pub fn app_entries_with(lang: Lang, windows: usize, can_launch: bool, on_disk: b
         e.push(entry(Action::Reveal, i18n::ui(lang, "apps.openLocation"), '\u{E838}', true, false));
     }
     if windows > 0 {
+        e.push(entry(Action::SnapLeft, i18n::bi(lang, "Ancrer à gauche", "Snap left"), ' ', true, true));
+        e.push(entry(Action::SnapRight, i18n::bi(lang, "Ancrer à droite", "Snap right"), ' ', true, false));
+        e.push(entry(Action::SnapMaximize, i18n::bi(lang, "Agrandir", "Maximize"), ' ', true, false));
+        e.push(entry(Action::SnapCenter, i18n::bi(lang, "Centrer", "Center"), ' ', true, false));
         let label = i18n::dock(lang, if windows == 1 { Dock::CloseWindow } else { Dock::CloseWindows });
-        e.push(entry(Action::Close, label, '\u{E711}', true, false));
+        e.push(entry(Action::Close, label, '\u{E711}', true, true));
         e.push(entry(Action::EndTask, i18n::ui(lang, "menu.endTask"), '\u{E74D}', true, false));
     }
     e.push(if pinned {

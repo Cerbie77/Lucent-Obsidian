@@ -31,16 +31,19 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 
 ### New Features
 - **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities**; vertical on top/bottom bars, horizontal on side bars.
-- **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart (`CATALOG` count `68` -> `70`).
+- **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart.
+- **Custom Command widget**: run any PowerShell command (`command`, `1x1`, `2x1`, `3x1`, `CATALOG` count now `71`) under **Developer** on a 5 s to 5 min interval with `CREATE_NO_WINDOW`, a 5 s timeout, and a 16 KB stdout cap, displaying JSON `{ label, value, color, progress }` or the first non-empty line.
+- **Window snap menu**: right-clicking a running dock app adds **Snap left**, **Snap right**, **Maximize**, and **Center** actions targeting the monitor work area.
+- **Search palette power timers**: type `shutdown in 30 min`, `restart in 15`, or `cancel timer` in Search with confirmation before scheduling.
 - **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`), **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown, and toast warnings at 5 min and 1 min remaining.
 - **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list display color-coded battery percentages when Windows reports a level.
 - **Wi-Fi signal percentage**: available Wi-Fi networks in the Wi-Fi list display color-coded signal percentages.
 - **Opt-in separate browser profiles** *(upstream #286)*: new **Separate browser profiles** setting (off by default to preserve existing pins) splits Chromium profile AUMIDs (e.g. `Chrome.Profile2`, `MSEdge.UserData.Profile1`) into distinct taskbar icons.
 - **Calendar Join meeting button**: agenda rows containing Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, or GoToMeeting links show a one-click **Join** pill button.
-- **Clipboard URL quick-open & live search**: single-line `http://` and `https://` entries show a hover **Open** button, and the flyout includes a live search filter (`Escape` clears first, then closes).
+- **Clipboard quick-open, copy & live search**: single-line `http://` and `https://` entries show a hover **Open** button, text rows include a hover **Copy** button (copy without pasting immediately), and the flyout includes a live search filter (`Escape` clears first, then closes).
 - **Free Storage per-drive picker**: choose any detected fixed drive (`System`, `C:`, `D:`, ...) in widget options, with low-space (`< 10%`) warning highlighting.
 - **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
-- **Diagnostics Markdown summary**: adds `diagnostics::markdown_summary()` and a **Copy summary** button in **Settings > About > Diagnostics** to copy a sanitized snapshot (version, uptime, GPU, monitor count, recent errors) for bug reports.
+- **Diagnostics Markdown summary & inline log tail**: adds `diagnostics::markdown_summary()` with a **Copy summary** button in **Settings > About > Diagnostics**, plus an inline view of the last 5 sanitized lines of `exit.log`.
 
 ### Performance
 - **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches with `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.
@@ -60,7 +63,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Rust 2024 binding mode fix**: removed redundant `ref mut` inside `power::poll_warning()` so `lucent-core` compiles cleanly under edition 2024.
 
 ### Security & Reliability
-- **Updater hardening**: `BusyGuard` prevents `BUSY` from wedging on panic, 256 MiB chunk-loop download cap, `https://` enforcement outside `LUCENT_UPDATE_FEED`, SemVer numeric pre-release ordering (`alpha.2` < `alpha.10`), fork `FEED` URL (`Cerbie77/Lucent-Obsidian`), and compile-time `LUCENT_UPDATE_PUBKEY` override for fork signing.
+- **Updater hardening & rollback backup**: `BusyGuard` prevents `BUSY` from wedging on panic, 256 MiB chunk-loop download cap, `https://` enforcement outside `LUCENT_UPDATE_FEED`, SemVer numeric pre-release ordering (`alpha.2` < `alpha.10`), fork `FEED` URL (`Cerbie77/Lucent-Obsidian`), compile-time `LUCENT_UPDATE_PUBKEY` override for fork signing, and saving the last verified installer to `%LOCALAPPDATA%\lucent-obsidian\updates\` for rollback.
 - **SQLite startup recovery**: switches to faster `PRAGMA quick_check`, avoids rebuilding on transient lock errors (`SQLITE_BUSY`), and cleans stale `.db.rebuild-wal` / `-shm` files.
 - **Site icon SSRF & race protection**: blocks `localhost`, loopback, private, link-local, unspecified, and IPv4-mapped IPv6 targets (including redirects), and uses unique per-fetch `.part` temp files.
 - **API poller bounds**: adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
