@@ -10,7 +10,39 @@ A glass bar that replaces the Windows 10 and 11 taskbar (x64). It is the next ve
 
 [Join the Discord](https://discord.gg/y2U57CQ5CC) · [Support the project on Ko-fi](https://ko-fi.com/ayoubyone)
 
-> **Fork updates (`v3.0.30+fixes`):** This fork includes shader performance optimizations, bug fixes (upstream #282, #290, #303, #291), new features (Divider widget #284, Power menu shutdown timer #289, Bluetooth battery % #302), Stage WebView/JS fixes, and updater/DB/HTTP hardening. See **[CHANGELOG.md](CHANGELOG.md)** for the full list.
+> **Fork updates (`v3.0.30+fixes`):** See the breakdown below or **[CHANGELOG.md](CHANGELOG.md)** for file-by-file details.
+
+## Improvements & Fixes in This Fork
+
+On top of upstream **v3.0.30** (`d78f438`), this fork includes:
+
+### New Features
+- **Divider widget** *(upstream #284)* — subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities** in the widget picker; vertical on top/bottom bars, horizontal on side bars.
+- **Scheduled shutdown timer** *(upstream #289)* — Power menu options for **Shut down in 15 min / 30 min / 1 hr** (`shutdown.exe /s /t <secs>`) and **Cancel shutdown timer** (`shutdown.exe /a`).
+- **Bluetooth battery percentage** *(upstream #302)* — connected devices in the Bluetooth device list now show color-coded battery percentages when Windows reports a level.
+
+### Performance
+- **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)* — `ui.wgsl` computes `dpdx`/`dpdy` once and branches via `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.
+- **Faster glass composite shader** *(ref upstream #291)* — `glass.wgsl` skips `dropletPx` math (`tanh` + two `exp`) when idle and skips interior RGB prism / `clearTex` samples when unneeded.
+- **Shared HTTP clients** — cached `reqwest::Client` instances replace per-request TLS/pool setup across providers.
+- **Reused Stage action worker** — fast Stage commands (play/pause, seek, volume drags) share one worker thread instead of spawning a new OS thread per event.
+
+### Bug Fixes
+- **Left/right edge offset** *(upstream #303)* — `bar_rect()` now respects edge distance offset and padding on left and right bars.
+- **Game mode on secondary monitors** *(upstream #282)* — other screens' bars no longer flash off during the game-leave grace window when focus moves to a non-game window.
+- **Start menu click-through** *(upstream #290)* — clicking action buttons, close buttons, color swatches, chevrons, or remove badges consumes the click so it never launches the app underneath.
+- **Lucent Stage WebView & JS** — disables browser accelerator keys (`F5`, `Ctrl+P`, `Ctrl+S`, `Ctrl+F`), pauses idle clock/video timers, fixes `storage` null crash and `#seek` arrow double-seeking, guards `formatToParts` and `c.sync`, matches `title` + `artist` in `ahead()`, escapes CSS `url(...)`, and coalesces `resize` with `requestAnimationFrame`.
+- **Google Trends RSS parsing** — unwraps `<![CDATA[...]]>`, decodes numeric XML entities (`&#...;` / `&#x...;`), and slices the UTF-16 registry buffer cleanly.
+- **NSIS `/WIPEDATA` uninstall** — checks `HKLM` MSI `Lucent` in addition to `HKCU` before removing `%APPDATA%\lucent`.
+
+### Security & Reliability
+- **Updater hardening** — `BusyGuard` prevents `BUSY` from wedging on panic, 256 MiB chunk-loop download cap, `https://` enforcement outside `LUCENT_UPDATE_FEED`, and SemVer numeric pre-release ordering (`alpha.2` < `alpha.10`).
+- **SQLite startup recovery** — switches to faster `PRAGMA quick_check`, avoids rebuilding on transient lock errors (`SQLITE_BUSY`), and cleans stale `.db.rebuild-wal` / `-shm` files.
+- **Site icon SSRF & race protection** — blocks `localhost`, loopback, private, link-local, unspecified, and IPv4-mapped IPv6 targets (including redirects), and uses unique per-fetch `.part` temp files.
+- **API poller bounds** — adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
+- **Release script portability** — prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`.
+
+Full details in **[CHANGELOG.md](CHANGELOG.md)** · Commit [`b55180e`](https://github.com/Cerbie77/Lucent-Obsidian/commit/b55180e).
 
 ![The music player pulled off the bar, with live lyrics](docs/player.jpg)
 
