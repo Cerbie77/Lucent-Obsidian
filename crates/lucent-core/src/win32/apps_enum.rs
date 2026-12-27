@@ -1642,19 +1642,23 @@ pub fn close_window(hwnd: i64) -> Result<(), String> {
     unsafe { PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0)) }.map_err(|e| e.to_string())
 }
 
-/// Quick window tiling target within its monitor's work area.
+/// Quick window tiling target within its monitor's work area (or next monitor).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Snap {
     Left,
     Right,
+    Top,
+    Bottom,
     Maximize,
     Center,
+    NextMonitor,
 }
 
-/// Tiles or centers an open app window within its current monitor's work area.
+/// Tiles, centers, or moves an open app window across monitors.
 pub fn snap_window(hwnd: i64, mode: Snap) -> Result<(), String> {
-    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
-    use windows::Win32::UI::WindowsAndMessaging::{SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow};
+    use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow};
     if !listed(hwnd) {
         return Err("window is not an open app window".into());
     }
@@ -1670,16 +1674,57 @@ pub fn snap_window(hwnd: i64, mode: Snap) -> Result<(), String> {
     if !unsafe { GetMonitorInfoW(mon, &mut info) }.as_bool() {
         return Err("could not read monitor work area".into());
     }
+    if mode == Snap::NextMonitor {
+        unsafe extern "system" fn collect(hm: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+            let out = unsafe { &mut *(data.0 as *mut Vec<HMONITOR>) };
+            out.push(hm);
+            true.into()
+        }
+        let mut mons: Vec<HMONITOR> = Vec::new();
+        unsafe {
+            let _ = EnumDisplayMonitors(None, None, Some(collect), LPARAM(&mut mons as *mut Vec<HMONITOR> as isize));
+        }
+        if mons.len() < 2 {
+            return Ok(());
+        }
+        let cur_idx = mons.iter().position(|m| *m == mon).unwrap_or(0);
+        let next_mon = mons[(cur_idx + 1) % mons.len()];
+        let mut dst = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !unsafe { GetMonitorInfoW(next_mon, &mut dst) }.as_bool() {
+            return Err("could not read target monitor work area".into());
+        }
+        let mut wr = RECT::default();
+        if unsafe { GetWindowRect(h, &mut wr) }.is_err() {
+            return Err("could not read window rect".into());
+        }
+        let src_wa = info.rcWork;
+        let dst_wa = dst.rcWork;
+        let (sw, sh) = ((src_wa.right - src_wa.left).max(1), (src_wa.bottom - src_wa.top).max(1));
+        let (dw, dh) = ((dst_wa.right - dst_wa.left).max(1), (dst_wa.bottom - dst_wa.top).max(1));
+        let w = (wr.right - wr.left).min(dw).max(200.min(dw));
+        let ht = (wr.bottom - wr.top).min(dh).max(120.min(dh));
+        let rx = ((wr.left - src_wa.left) as f64 / sw as f64).clamp(0.0, 1.0);
+        let ry = ((wr.top - src_wa.top) as f64 / sh as f64).clamp(0.0, 1.0);
+        let x = dst_wa.left + (rx * (dw - w).max(0) as f64).round() as i32;
+        let y = dst_wa.top + (ry * (dh - ht).max(0) as f64).round() as i32;
+        unsafe {
+            let _ = ShowWindow(h, SW_RESTORE);
+            SetWindowPos(h, None, x, y, w, ht, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
     let wa = info.rcWork;
     let (ww, wh) = (wa.right - wa.left, wa.bottom - wa.top);
     let (x, y, w, ht) = match mode {
         Snap::Left => (wa.left, wa.top, ww / 2, wh),
         Snap::Right => (wa.left + ww / 2, wa.top, ww - ww / 2, wh),
+        Snap::Top => (wa.left, wa.top, ww, wh / 2),
+        Snap::Bottom => (wa.left, wa.top + wh / 2, ww, wh - wh / 2),
         Snap::Center => {
             let (cw, ch) = ((ww * 7) / 10, (wh * 7) / 10);
             (wa.left + (ww - cw) / 2, wa.top + (wh - ch) / 2, cw, ch)
         }
-        Snap::Maximize => unreachable!(),
+        Snap::Maximize | Snap::NextMonitor => unreachable!(),
     };
     unsafe {
         let _ = ShowWindow(h, SW_RESTORE);

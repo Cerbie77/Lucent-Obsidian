@@ -5235,13 +5235,13 @@ impl ApplicationHandler<UserEvent> for App {
                         if last.as_str() != ver {
                             *last = ver.to_string();
                             drop(last);
-                            let title = i18n::native(self.lang, i18n::Text::UpdateAvailable).replace("{version}", ver);
+                            let title = i18n::tr(self.lang, i18n::Text::UpdateAvailable).replace("{version}", ver);
                             let t = toast::Toast {
                                 action_label: Some(i18n::bi(self.lang, "Mettre à jour", "Update now").into()),
                                 action: Some(toast::ToastAction::Window { label: "update-now".into() }),
                                 secondary_label: Some(i18n::ui(self.lang, "settings.title").into()),
                                 secondary_action: Some(toast::ToastAction::Window { label: "settings".into() }),
-                                ..toast::Toast::new(&format!("update-{ver}"), "success", &title, Some(i18n::bi(self.lang, "Nouvelle version disponible sur votre fork.", "A new release is ready to install.")))
+                                ..toast::Toast::new(&format!("update-{ver}"), "success", &title, Some(i18n::bi(self.lang, "Nouvelle version disponible sur votre fork.", "A new release is ready to install.").to_string()))
                             };
                             self.toast(event_loop, t.lasting(15_000));
                         }

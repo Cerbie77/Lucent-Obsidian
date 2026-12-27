@@ -32,8 +32,8 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 ### New Features
 - **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities**; vertical on top/bottom bars, horizontal on side bars.
 - **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart.
-- **Custom Command widget**: run any PowerShell command (`command`, `1x1`, `2x1`, `3x1`, `CATALOG` count now `71`) under **Developer** on a 5 s to 5 min interval with `CREATE_NO_WINDOW`, a 5 s timeout, and a 16 KB stdout cap, displaying JSON `{ label, value, color, progress }` or the first non-empty line.
-- **Window snap menu**: right-clicking a running dock app adds **Snap left**, **Snap right**, **Maximize**, and **Center** actions targeting the monitor work area.
+- **Custom Command widget**: run any PowerShell command (`command`, `1x1`, `2x1`, `3x1`, `CATALOG` count now `71`) under **Developer** on a 5 s to 5 min interval with `CREATE_NO_WINDOW`, a 5 s timeout, and a 16 KB stdout cap, displaying JSON `{ label, value, color, progress }` or the first non-empty line. Clicking opens a flyout with full output, elapsed age, errors, **Run now**, and options.
+- **Window snap menu**: right-clicking a running dock app adds **Snap left**, **Snap right**, **Snap top**, **Snap bottom**, **Maximize**, **Center**, and **Move to next monitor** actions targeting the monitor work area.
 - **Search palette power timers**: type `shutdown in 30 min`, `restart in 15`, or `cancel timer` in Search with confirmation before scheduling.
 - **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`), **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown, and toast warnings at 5 min and 1 min remaining.
 - **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list display color-coded battery percentages when Windows reports a level.
@@ -64,7 +64,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **NSIS `/WIPEDATA` uninstall**: checks `HKLM` MSI `Lucent` in addition to `HKCU` before removing `%APPDATA%\lucent`.
 - **Diagnostics summary cache key**: includes `capture_visible` and the active GPU list, and switching GPU preference now clears stale adapters from `diag::GPUS` so **In use** only shows the active processor.
 - **Scrollable Settings sidebar**: replaced `ui.clipped` with `ui.scroll` on the Settings left navigation list so **Advanced** and **About** are always reachable on shorter or high-DPI windows.
-- **In-app update notifications (taskbar & Settings)**: fires a one-click **Update now** toast when a new release is found, shows a green indicator dot on the taskbar **Start** button, and marks both the Settings version chip and **About** tab row with a green dot.
+- **In-app update notifications (taskbar & Settings)**: fires a one-click **Update now** toast when a new release is found, shows a green indicator dot on the taskbar **Start** button, marks both the Settings version chip and **About** tab row with a green dot, shows up to 20 lines of release notes, and provides a one-click **Roll back to vX.Y.Z** button when a previous verified installer is saved.
 - **Rust 2024 binding mode fix**: removed redundant `ref mut` inside `power::poll_warning()` so `lucent-core` compiles cleanly under edition 2024.
 
 ### Security & Reliability

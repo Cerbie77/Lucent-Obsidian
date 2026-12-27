@@ -1929,7 +1929,7 @@ fn update_notes(v: &serde_json::Value) -> Vec<String> {
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
-        .take(6)
+        .take(20)
         .map(|l| match l.strip_prefix("- ").or_else(|| l.strip_prefix("* ")) {
             Some(rest) => format!("• {rest}"),
             None => l.trim_start_matches('#').trim().to_string(),
@@ -2849,7 +2849,8 @@ impl State {
             Custom::Update => {
                 let v = c.data.get("update");
                 let notes = update_notes(v).len() as f32;
-                46.0 + if notes > 0.0 { notes * 18.0 + 6.0 } else { 0.0 } + if text(v, "state") == "downloading" { 14.0 } else { 0.0 }
+                let rollback = lucent_core::updater::previous_installer().is_some_and(|(ver, _)| !ver.is_empty() && ver != crate::update::VERSION);
+                46.0 + if notes > 0.0 { notes * 18.0 + 6.0 } else { 0.0 } + if text(v, "state") == "downloading" { 14.0 } else { 0.0 } + if rollback { PILL_H + 10.0 } else { 0.0 }
             }
             Custom::Diagnostics => {
                 let tail = lucent_core::diagnostics::exit_log_tail(5);
@@ -3596,6 +3597,13 @@ impl State {
         for line in update_notes(v) {
             ui.label(&line, 12.0, 400, ui.at(r, 0.0, r[2]), r[2], y + 9.0, Align::Start, t.text);
             y += 18.0;
+        }
+        if let Some((ver, path)) = lucent_core::updater::previous_installer().filter(|(ver, _)| !ver.is_empty() && ver != crate::update::VERSION) {
+            y += 8.0;
+            let label = format!("{} v{ver}", lucent_core::i18n::bi(lang, "Revenir à", "Roll back to"));
+            if pills(ui, [r[0], y, r[2], PILL_H], &[(label, None, false)], false).is_some() {
+                p.cmds.push(Do::Install(path));
+            }
         }
     }
 

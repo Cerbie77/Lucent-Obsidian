@@ -876,7 +876,16 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             slow("chat-ais", move || {
                 use lucent_core::{providers::chat, providers::local_ai, storage::secrets};
                 let mut ids: Vec<String> = chat::CHAT_AIS.iter().filter(|p| chat::available(p, |n| secrets::get(host.db(), n))).map(|p| p.to_string()).collect();
-                ids.extend(rt.block_on(local_ai::chat_ids()));
+                let s = host.settings();
+                let local_ids = if s.local_ai_backend != "ollama" {
+                    let key = secrets::get(host.db(), "local_ai_api_key");
+                    rt.block_on(local_ai::openai_models(&s.local_ai_url, key.as_deref()))
+                        .map(|m| m.into_iter().map(|(n, _)| format!("{}{n}", local_ai::PREFIX)).collect())
+                        .unwrap_or_default()
+                } else {
+                    rt.block_on(local_ai::chat_ids())
+                };
+                ids.extend(local_ids);
                 chat::rank(&mut ids);
                 host.emit("chat:ais", serde_json::json!(ids));
             });
@@ -893,6 +902,15 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 // The bar as it is now: the shared layout, plus what only one screen's own bar shows.
                 let mut items = super::layout(host.db().kv_get("layout").as_deref(), &[]);
                 let set_up = host.settings();
+                if set_up.local_ai_backend != "ollama" {
+                    let key = lucent_core::storage::secrets::get(host.db(), "local_ai_api_key");
+                    let answer = match local_ai::openai_reply(&set_up.local_ai_url, &model, &turns, key.as_deref()).await {
+                        Ok(text) => serde_json::json!({ "id": id, "who": who, "text": text }),
+                        Err(error) => serde_json::json!({ "id": id, "who": who, "error": error }),
+                    };
+                    host.emit("chat:reply", answer);
+                    return;
+                }
                 if set_up.bars_per_screen {
                     for (_, own) in host.db().kv_prefix("layout:") {
                         let more: Vec<_> = super::layout(Some(&own), &[]).into_iter().filter(|o| !items.iter().any(|it| it.widget == o.widget)).collect();

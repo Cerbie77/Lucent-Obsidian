@@ -15,8 +15,11 @@ pub enum Action {
     /// Quick window tiling actions on an open app.
     SnapLeft,
     SnapRight,
+    SnapTop,
+    SnapBottom,
     SnapMaximize,
     SnapCenter,
+    SnapNextMonitor,
     /// « Fin de tâche »: ends the app's processes, like Task Manager (the middle click does the same).
     EndTask,
     Pin,
@@ -230,7 +233,8 @@ impl Action {
             Action::Shutdown | Action::ShutdownConfirm => "power",
             Action::Shutdown15 | Action::Shutdown30 | Action::Shutdown60 | Action::Restart15 | Action::Restart30 | Action::Restart60 => "timer",
             Action::ShutdownCancel => "x",
-            Action::SnapLeft | Action::SnapRight | Action::SnapMaximize | Action::SnapCenter => "layout-grid",
+            Action::SnapLeft | Action::SnapRight | Action::SnapTop | Action::SnapBottom | Action::SnapMaximize | Action::SnapCenter => "layout-grid",
+            Action::SnapNextMonitor => "monitor",
             Action::PosBottom | Action::PosTop | Action::PosLeft | Action::PosRight | Action::StartSquare | Action::StartCircle | Action::StartOval => return None,
         })
     }
@@ -263,8 +267,11 @@ pub fn app_entries_with(lang: Lang, windows: usize, can_launch: bool, on_disk: b
     if windows > 0 {
         e.push(entry(Action::SnapLeft, i18n::bi(lang, "Ancrer à gauche", "Snap left"), ' ', true, true));
         e.push(entry(Action::SnapRight, i18n::bi(lang, "Ancrer à droite", "Snap right"), ' ', true, false));
+        e.push(entry(Action::SnapTop, i18n::bi(lang, "Ancrer en haut", "Snap top"), ' ', true, false));
+        e.push(entry(Action::SnapBottom, i18n::bi(lang, "Ancrer en bas", "Snap bottom"), ' ', true, false));
         e.push(entry(Action::SnapMaximize, i18n::bi(lang, "Agrandir", "Maximize"), ' ', true, false));
         e.push(entry(Action::SnapCenter, i18n::bi(lang, "Centrer", "Center"), ' ', true, false));
+        e.push(entry(Action::SnapNextMonitor, i18n::bi(lang, "Écran suivant", "Move to next monitor"), ' ', true, false));
         let label = i18n::dock(lang, if windows == 1 { Dock::CloseWindow } else { Dock::CloseWindows });
         e.push(entry(Action::Close, label, '\u{E711}', true, true));
         e.push(entry(Action::EndTask, i18n::ui(lang, "menu.endTask"), '\u{E74D}', true, false));
@@ -479,8 +486,8 @@ mod tests {
     fn app_menus_follow_the_app_state() {
         let actions = |e: Vec<Entry>| e.iter().map(|e| e.action).collect::<Vec<_>>();
         assert_eq!(actions(app_entries(Lang::En, 0, true, false)), [Action::Open, Action::RunAsAdmin, Action::Pin, Action::Uninstall]);
-        assert_eq!(actions(app_entries(Lang::En, 2, true, true)), [Action::NewWindow, Action::RunAsAdmin, Action::SnapLeft, Action::SnapRight, Action::SnapMaximize, Action::SnapCenter, Action::Close, Action::EndTask, Action::Unpin, Action::Uninstall]);
-        assert_eq!(app_entries(Lang::En, 2, true, true)[6].label, "Close all windows");
+        assert_eq!(actions(app_entries(Lang::En, 2, true, true)), [Action::NewWindow, Action::RunAsAdmin, Action::SnapLeft, Action::SnapRight, Action::SnapTop, Action::SnapBottom, Action::SnapMaximize, Action::SnapCenter, Action::SnapNextMonitor, Action::Close, Action::EndTask, Action::Unpin, Action::Uninstall]);
+        assert_eq!(app_entries(Lang::En, 2, true, true)[9].label, "Close all windows");
         assert_eq!(app_entries(Lang::Fr, 0, true, false)[0].label, "Ouvrir");
         // An app that is a file on disk also shows its folder.
         assert_eq!(actions(app_entries_with(Lang::En, 1, true, true, true, None))[..3], [Action::NewWindow, Action::RunAsAdmin, Action::Reveal]);

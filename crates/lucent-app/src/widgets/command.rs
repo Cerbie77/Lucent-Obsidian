@@ -213,7 +213,32 @@ impl DockWidget for CommandWidget {
     }
 
     fn flyout(&mut self, ui: &mut Ui, r: [f32; 4]) -> f32 {
-        self.options(ui, r)
+        let cx = ui.cx;
+        let mut y = r[1];
+        let cmd = cx.opt("cmd").unwrap_or("").trim();
+        if !cmd.is_empty() {
+            let (out, running, age_s) = {
+                let s = self.state.lock();
+                (s.output.clone(), s.running, s.last_run.map(|t| t.elapsed().as_secs()))
+            };
+            let title = if running {
+                lucent_core::i18n::bi(cx.lang, "Exécution…", "Running…").to_string()
+            } else if let Some(secs) = age_s {
+                format!("{} ({secs}s)", lucent_core::i18n::bi(cx.lang, "Dernière sortie", "Last output"))
+            } else {
+                lucent_core::i18n::bi(cx.lang, "Dernière sortie", "Last output").to_string()
+            };
+            ui.label(&title, 11.5, 600, r[0], r[2] - 80.0, y + 10.0, Align::Start, cx.theme.muted);
+            let (_, run_now) = ui.pill_button(if cx.rtl { r[0] } else { r[0] + r[2] }, y + 10.0, lucent_core::i18n::bi(cx.lang, "Exécuter", "Run now"), 11.0, !cx.rtl);
+            if run_now {
+                self.maybe_poll(cx, ui, true);
+            }
+            y += 24.0;
+            let body = out.error.as_deref().unwrap_or(if out.value.is_empty() { "–" } else { out.value.as_str() });
+            y += ui.wrapped(body, 12.0, 500, r[0], r[2], y, 16.0, if out.error.is_some() { RED } else { cx.theme.text }) + 10.0;
+        }
+        let opt_r = [r[0], y, r[2], r[3] - (y - r[1])];
+        y + self.options(ui, opt_r) - r[1]
     }
 
     fn wants_focus(&self) -> bool {
