@@ -11,10 +11,14 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-/// The manifest: an asset of the latest GitHub release.
-pub const FEED: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest/download/latest.json";
-/// `plugins.updater.pubkey` of src-tauri/tauri.conf.json (minisign key id A6F52293A5FCBBB1).
-pub const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE2RjUyMjkzQTVGQ0JCQjEKUldTeHUveWxreUwxcG9sVElUNmU3dUwvL2x0UjU2bS94Z2xKNlQxOXpYL051Y1pjZUw1blZpNXcK";
+/// The manifest: an asset of the latest GitHub release on this fork.
+pub const FEED: &str = "https://github.com/Cerbie77/Lucent-Obsidian/releases/latest/download/latest.json";
+/// Minisign public key (base64 of `.pub`). Override at build time with `LUCENT_UPDATE_PUBKEY`
+/// so fork releases verify against the fork's own signing key.
+pub const PUBKEY: &str = match option_env!("LUCENT_UPDATE_PUBKEY") {
+    Some("") | None => "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE2RjUyMjkzQTVGQ0JCQjEKUldTeHUveWxreUwxcG9sVElUNmU3dUwvL2x0UjU2bS94Z2xKNlQxOXpYL051Y1pjZUw1blZpNXcK",
+    Some(k) => k,
+};
 /// The manifest's platform entry.
 const PLATFORM: &str = "windows-x86_64";
 

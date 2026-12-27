@@ -19,9 +19,18 @@ jobs:
           if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
       - name: Build installer
         shell: powershell
+        env:
+          LUCENT_UPDATE_PUBKEY: ${{ vars.LUCENT_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           Remove-Item -Recurse -Force C:/BuildCache/lucent-optimized/dist/bundle -ErrorAction Ignore
-          ./scripts/build-release.ps1 -MakeNsis "C:\Program Files (x86)\NSIS\makensis.exe"
+          $buildArgs = @{
+            MakeNsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+            Repo     = "${{ github.repository }}"
+          }
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) { $buildArgs.Sign = $true }
+          ./scripts/build-release.ps1 @buildArgs
       - name: Release notes
         id: meta
         shell: powershell

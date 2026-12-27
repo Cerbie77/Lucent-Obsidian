@@ -60,7 +60,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Rust 2024 binding mode fix**: removed redundant `ref mut` inside `power::poll_warning()` so `lucent-core` compiles cleanly under edition 2024.
 
 ### Security & Reliability
-- **Updater hardening**: `BusyGuard` prevents `BUSY` from wedging on panic, 256 MiB chunk-loop download cap, `https://` enforcement outside `LUCENT_UPDATE_FEED`, and SemVer numeric pre-release ordering (`alpha.2` < `alpha.10`).
+- **Updater hardening**: `BusyGuard` prevents `BUSY` from wedging on panic, 256 MiB chunk-loop download cap, `https://` enforcement outside `LUCENT_UPDATE_FEED`, SemVer numeric pre-release ordering (`alpha.2` < `alpha.10`), fork `FEED` URL (`Cerbie77/Lucent-Obsidian`), and compile-time `LUCENT_UPDATE_PUBKEY` override for fork signing.
 - **SQLite startup recovery**: switches to faster `PRAGMA quick_check`, avoids rebuilding on transient lock errors (`SQLITE_BUSY`), and cleans stale `.db.rebuild-wal` / `-shm` files.
 - **Site icon SSRF & race protection**: blocks `localhost`, loopback, private, link-local, unspecified, and IPv4-mapped IPv6 targets (including redirects), and uses unique per-fetch `.part` temp files.
 - **API poller bounds**: adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
@@ -74,7 +74,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 
 - **Requirements:** Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds fall back to a frosted surface.
 - **Emergency restore:** Press **Ctrl + Alt + Shift + R** at any time to bring back the Windows taskbar.
-- **In-app updates:** The updater currently checks **upstream** (`Ayoub-Yone/Lucent-Obsidian`) releases and installs only when asked. Accepting an in-app update will overwrite this fork build with upstream. Downloads are verified over HTTPS against a SHA-256 hash and a minisign signature.
+- **In-app updates:** The updater points to this fork (`Cerbie77/Lucent-Obsidian/releases/latest/download/latest.json`) so updates will never overwrite your fork with upstream. Fork releases sign automatically and publish `latest.json` when you set the `TAURI_SIGNING_PRIVATE_KEY` secret and `LUCENT_UPDATE_PUBKEY` repository variable. Downloads are verified over HTTPS against a SHA-256 hash and a minisign signature.
 - **Local data & privacy:** No telemetry. Settings, pins, and widget data stay in `%APPDATA%\lucent-obsidian`.
 - **Network usage (feature-scoped):**
   - **Website Start tiles** fetch icons directly from the site itself (public HTTP/HTTPS targets only, never a third-party favicon service) and cache a copy locally.

@@ -10,7 +10,8 @@ param(
     [switch]$SkipBuild,
     [switch]$Sign,
     [string]$Notes = "",
-    [string]$MakeNsis = ""
+    [string]$MakeNsis = "",
+    [string]$Repo = "Cerbie77/Lucent-Obsidian"
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -46,7 +47,7 @@ if ($Sign) {
     if (Get-Command tauri -ErrorAction SilentlyContinue) {
         tauri signer sign $setup
     } else {
-        npx --no-install tauri signer sign $setup
+        npx --yes @tauri-apps/cli signer sign $setup
     }
     if ($LASTEXITCODE -ne 0) { throw "signing failed (install Tauri CLI or set TAURI_SIGNING_PRIVATE_KEY)" }
     $name = Split-Path $setup -Leaf
@@ -56,7 +57,7 @@ if ($Sign) {
         pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         platforms = [ordered]@{
             "windows-x86_64" = [ordered]@{
-                url       = "https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/download/v$version/$name"
+                url       = "https://github.com/$Repo/releases/download/v$version/$name"
                 signature = (Get-Content -Raw "$setup.sig").Trim()
                 sha256    = $hash
             }
