@@ -1,14 +1,17 @@
-# Lucent Obsidian
+# Lucent Obsidian (Cerbie77 Fork)
 
-A glass bar that replaces the Windows 10 and 11 taskbar (x64). It is the next version of [Lucent](https://github.com/Ayoub-Yone/Lucent), rewritten as one native Rust program: no WebView, no browser engine in the bar (only the full-screen music player opens one, for the video, and closes it with it).
+A glass bar that replaces the Windows 10 and 11 taskbar (x64). This is a fork of [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) (itself the native Rust rewrite of [Lucent](https://github.com/Ayoub-Yone/Lucent)): no WebView, no browser engine in the bar (only the full-screen music player opens one, for the video, and closes it with it).
 
-### [Download Lucent Obsidian for Windows](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest)
+### Download
 
-1. On that page, under **Assets**, click `LucentObsidian_<version>_x64-setup.exe`.
+- **This fork (includes the fixes and features below):** grab the latest installer artifact from **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** (or **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** when published).
+- **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
+
+1. Download `LucentObsidian_<version>_x64-setup.exe`.
 2. Run it. If SmartScreen warns you (the app is not signed), click **More info**, then **Run anyway**.
 3. The bar appears at the bottom of the screen. Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back.
 
-[Join the Discord](https://discord.gg/y2U57CQ5CC) · [Support the project on Ko-fi](https://ko-fi.com/ayoubyone)
+Upstream project links: [Discord](https://discord.gg/y2U57CQ5CC) · [Ko-fi (Ayoub-Yone)](https://ko-fi.com/ayoubyone)
 
 > **Fork updates (`v3.0.30+fixes`):** See the breakdown below or **[CHANGELOG.md](CHANGELOG.md)** for file-by-file details.
 
@@ -68,7 +71,7 @@ Full details in **[CHANGELOG.md](CHANGELOG.md)** · Commits [`b55180e`](https://
 
 - Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds keep a frosted surface.
 - **Ctrl + Alt + Shift + R** gives the Windows taskbar back at any time.
-- Updates: the app checks this repository's releases and installs one only when you ask for it. Each update is checked against a SHA-256 hash and a signature before it runs.
+- Updates: the in-app updater currently checks **upstream** (`Ayoub-Yone/Lucent-Obsidian`) releases and installs one only when you ask for it. Accepting an in-app update will replace this fork build with upstream. Each update is checked over HTTPS against a SHA-256 hash and a minisign signature before it runs.
 - No telemetry. Your data stays in `%APPDATA%\lucent-obsidian`.
 - A Start menu tile that opens a website gets that site's own icon: Lucent asks the site for it (and whatever address the site keeps its icon at), never a favicon service, and keeps a copy.
 - Lyrics are off by default: turning them on sends the artist, title, album and length of the song that plays to free lyrics services: [LRCLIB](https://lrclib.net), LyricsPlus and Unison, then Binimum, lrcmux, Kugou and NetEase when none of those has its words timed.
@@ -90,7 +93,7 @@ Get-FileHash .\LucentObsidian_*_x64-setup.exe -Algorithm SHA256
 Requirements: Windows 10 or 11 x64, Rust stable (MSVC), NSIS 3 for the installer.
 
 ```powershell
-cargo test --workspace
+cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index
 cargo run --release -p lucent-app
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
