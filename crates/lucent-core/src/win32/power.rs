@@ -15,6 +15,10 @@ pub enum PowerAction {
     Sleep,
     Restart,
     Shutdown,
+    /// Schedule a shutdown after `minutes` (`shutdown.exe /s /t <secs>`).
+    ShutdownIn(u32),
+    /// Cancel a pending scheduled shutdown (`shutdown.exe /a`).
+    CancelShutdown,
 }
 
 impl PowerAction {
@@ -24,16 +28,22 @@ impl PowerAction {
             "sleep" => Some(PowerAction::Sleep),
             "restart" => Some(PowerAction::Restart),
             "shutdown" => Some(PowerAction::Shutdown),
+            "shutdown-15" => Some(PowerAction::ShutdownIn(15)),
+            "shutdown-30" => Some(PowerAction::ShutdownIn(30)),
+            "shutdown-60" => Some(PowerAction::ShutdownIn(60)),
+            "shutdown-cancel" => Some(PowerAction::CancelShutdown),
             _ => None,
         }
     }
 
-    /// `shutdown.exe` arguments (restart / shut down only). The normal session-end path runs, so
+    /// `shutdown.exe` arguments (restart / shut down / timer only). The normal session-end path runs, so
     /// WM_QUERYENDSESSION restores the taskbar before Windows goes down.
-    fn shutdown_args(self) -> Option<[&'static str; 3]> {
+    fn shutdown_args(self) -> Option<Vec<String>> {
         match self {
-            PowerAction::Restart => Some(["/r", "/t", "0"]),
-            PowerAction::Shutdown => Some(["/s", "/t", "0"]),
+            PowerAction::Restart => Some(vec!["/r".into(), "/t".into(), "0".into()]),
+            PowerAction::Shutdown => Some(vec!["/s".into(), "/t".into(), "0".into()]),
+            PowerAction::ShutdownIn(mins) => Some(vec!["/s".into(), "/t".into(), mins.saturating_mul(60).to_string()]),
+            PowerAction::CancelShutdown => Some(vec!["/a".into()]),
             PowerAction::Lock | PowerAction::Sleep => None,
         }
     }
@@ -81,8 +91,11 @@ mod tests {
         assert_eq!(PowerAction::parse("sleep"), Some(PowerAction::Sleep));
         assert_eq!(PowerAction::parse("hibernate"), None);
         assert_eq!(PowerAction::parse("Shutdown"), None);
-        assert_eq!(PowerAction::Restart.shutdown_args(), Some(["/r", "/t", "0"]));
-        assert_eq!(PowerAction::Shutdown.shutdown_args(), Some(["/s", "/t", "0"]));
+        assert_eq!(PowerAction::Restart.shutdown_args(), Some(vec!["/r".into(), "/t".into(), "0".into()]));
+        assert_eq!(PowerAction::Shutdown.shutdown_args(), Some(vec!["/s".into(), "/t".into(), "0".into()]));
+        assert_eq!(PowerAction::parse("shutdown-30"), Some(PowerAction::ShutdownIn(30)));
+        assert_eq!(PowerAction::ShutdownIn(15).shutdown_args(), Some(vec!["/s".into(), "/t".into(), "900".into()]));
+        assert_eq!(PowerAction::CancelShutdown.shutdown_args(), Some(vec!["/a".into()]));
         assert_eq!(PowerAction::Lock.shutdown_args(), None);
         assert_eq!(PowerAction::Sleep.shutdown_args(), None);
     }

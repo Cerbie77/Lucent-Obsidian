@@ -23,6 +23,7 @@ pub fn make(id: &str) -> Option<Box<dyn DockWidget>> {
         "notes" => Box::new(Notes::default()),
         "folders" => Box::new(Folders),
         "desk-widgets" => Box::new(DeskMenu),
+        "divider" => Box::new(Divider),
         _ => return None,
     })
 }
@@ -747,5 +748,25 @@ impl DockWidget for DeskMenu {
             y += 36.0;
         }
         y - r[1]
+    }
+}
+
+/// Visual hairline separator between groups of widgets or apps (vertical on top/bottom bars, horizontal on side bars).
+struct Divider;
+
+impl DockWidget for Divider {
+    fn width(&mut self, _cx: &Cx, _m: &mut dyn crate::dock::Measure, _span: Span, _size: &crate::ui::theme::Size) -> f32 {
+        14.0
+    }
+
+    fn tile(&mut self, ui: &mut Ui, r: [f32; 4], _span: Span) {
+        let color = ui.cx.theme.border;
+        if ui.cx.settings.side() {
+            let w = (r[2] * 0.6).max(16.0);
+            ui.quad(Quad::new(r[0] + (r[2] - w) / 2.0, r[1] + (r[3] - 1.0) / 2.0, w, 1.0, color));
+        } else {
+            let h = (r[3] * 0.56).max(14.0);
+            ui.quad(Quad::new(r[0] + (r[2] - 1.0) / 2.0, r[1] + (r[3] - h) / 2.0, 1.0, h, color));
+        }
     }
 }

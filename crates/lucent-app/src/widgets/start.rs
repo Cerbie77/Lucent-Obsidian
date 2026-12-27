@@ -786,14 +786,20 @@ impl StartMenu {
             ui.label(&g.name, 13.0, 600, ui.at(r, 0.0, name_w), name_w, cy, Align::Start, text_c);
             if ui.icon_button([ui.at(r, r[2] - 24.0, 24.0), cy - crate::widgets::ls(12.0), 24.0, 24.0], glyph::CLOSE, 10.0, muted, None) {
                 self.folder_bar = None;
+                ui.input.release = None;
+                ui.input.press_at = None;
             }
             if rename {
                 self.folder_bar = None;
+                ui.input.release = None;
+                ui.input.press_at = None;
                 self.open_folder(ui, i, cell);
                 self.name_caret = Caret::default();
                 self.renaming = Some(g.name.clone());
             } else if delete {
                 self.folder_bar = None;
+                ui.input.release = None;
+                ui.input.press_at = None;
                 let mut gs = self.groups.clone();
                 gs.remove(i);
                 self.save(ui, gs);
@@ -811,6 +817,8 @@ impl StartMenu {
             if ui.icon_button([ui.at(r, r[2] - 24.0, 24.0), cy - crate::widgets::ls(12.0), 24.0, 24.0], glyph::CLOSE, 10.0, muted, None) {
                 self.pin_bar = None;
                 self.uninstall_armed = false;
+                ui.input.release = None;
+                ui.input.press_at = None;
                 return 28.0;
             }
             #[derive(PartialEq)]
@@ -847,6 +855,11 @@ impl StartMenu {
                     hit = Some(a);
                 }
                 x += w + gap;
+            }
+            if hit.is_some() {
+                // Consume the click so closing/shrinking the action bar never launches an app tile underneath.
+                ui.input.release = None;
+                ui.input.press_at = None;
             }
             match hit {
                 Some(A::Start) => {
@@ -911,6 +924,8 @@ impl StartMenu {
                         ui.quad(lucent_render::Quad::new(sw[0] - 3.0, sw[1] - 3.0, 26.0, 26.0, [0.0; 4]).radius(13.0).border(if on { 2.0 } else { 1.0 }, text_c));
                     }
                     if !on && ui.clicked(sw) {
+                        ui.input.release = None;
+                        ui.input.press_at = None;
                         ui.act(Act::StartPinColor(app.target.clone(), chosen.unwrap_or_default()));
                     }
                 }
@@ -1570,6 +1585,8 @@ impl StartMenu {
             let chevron = if cx.rtl { glyph::CHEVRON_LEFT } else { glyph::CHEVRON_RIGHT };
             if ui.icon_button(m, chevron, 11.0, cx.theme.muted, None) || ui.clicked_with(b, Button::Right) {
                 self.radio_list = if self.radio_list == Some(i) { None } else { Some(i) };
+                ui.input.release = None;
+                ui.input.press_at = None;
                 return;
             }
         }
@@ -1653,6 +1670,8 @@ impl StartMenu {
             ui.icon_button(badge, glyph::CLOSE, 9.0, cx.theme.text, Some(cx.theme.track));
         }
         if remove {
+            ui.input.release = None;
+            ui.input.press_at = None;
             ui.act(Act::StartTile(slot, String::new()));
         } else if ui.clicked_with(b, Button::Right) || (self.editing && ui.clicked(b) && !dragged(ui)) {
             self.picking = Some(slot);

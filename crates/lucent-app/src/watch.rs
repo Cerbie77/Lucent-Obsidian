@@ -496,7 +496,9 @@ fn run<E: From<Event> + std::fmt::Debug>(state: Arc<Mutex<State>>, poke: Receive
             // Only a maximized window hides it (no fullscreen app, no game): a long rest at the edge shows it.
             let only_max = hide_max && front_max && !(hide_full && fullscreen) && !gaming;
             let mut full = (hide_full && fullscreen) || (hide_max && front_max);
-            full |= gaming && (!keep_others || fg.as_ref().is_some_and(|f| f.monitor == d.monitor));
+            // Only hide the monitor actually showing the game when `keep_others` is on; during the
+            // game-leave grace period `fg` may already be a non-game window on another screen.
+            full |= gaming && (!keep_others || fg.as_ref().is_some_and(|f| f.game && f.monitor == d.monitor));
             // No foreground or a Lucent window in front is no switch away from the game: the dock stays behind it while
             // it still covers the screen, and another app must stay in front a moment (games flicker focus as they load).
             let real = fg.as_ref().is_some_and(|f| !f.own_process);

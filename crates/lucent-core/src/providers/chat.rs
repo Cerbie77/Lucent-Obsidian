@@ -297,8 +297,15 @@ pub async fn reply_with_key(provider: &str, turns: &[Turn], effort: Option<&str>
         .iter()
         .find_map(|n| secret(n).map(|k| (*n, k)))
         .ok_or_else(|| format!("{name}: add its key in Settings › Accounts"))?;
+    static CHAT_CLIENT: once_cell::sync::Lazy<Result<reqwest::Client, String>> = once_cell::sync::Lazy::new(|| {
+        reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(TIMEOUT)
+            .build()
+            .map_err(|e| e.to_string())
+    });
     let prompt = transcript(turns, 400_000);
-    let client = reqwest::Client::builder().timeout(TIMEOUT).build().map_err(|e| e.to_string())?;
+    let client = CHAT_CLIENT.clone()?;
     let body = key_body(key_name, provider, prompt, effort);
     let url = key_url(key_name, minimax_region);
     let req = match key_name {

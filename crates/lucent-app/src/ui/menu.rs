@@ -64,6 +64,10 @@ pub enum Action {
     Sleep,
     Restart,
     Shutdown,
+    Shutdown15,
+    Shutdown30,
+    Shutdown60,
+    ShutdownCancel,
     RestartConfirm,
     ShutdownConfirm,
     /// Shift + right click, the rows the shell owns: the app's folder, its path on the clipboard, its properties page.
@@ -214,6 +218,8 @@ impl Action {
             Action::Properties => "settings-2",
             Action::Tools | Action::Tool(_) | Action::Jump(_) | Action::JumpHead => return None,
             Action::Shutdown | Action::ShutdownConfirm => "power",
+            Action::Shutdown15 | Action::Shutdown30 | Action::Shutdown60 => "timer",
+            Action::ShutdownCancel => "x",
             Action::PosBottom | Action::PosTop | Action::PosLeft | Action::PosRight | Action::StartSquare | Action::StartCircle | Action::StartOval => return None,
         })
     }

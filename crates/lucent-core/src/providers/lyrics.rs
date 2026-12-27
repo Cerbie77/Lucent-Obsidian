@@ -40,13 +40,17 @@ pub async fn fetch_for(source: &str, artist: &str, title: &str, album: &str, dur
     found
 }
 
-pub(super) fn client() -> Result<reqwest::Client, String> {
+static SHARED_CLIENT: once_cell::sync::Lazy<Result<reqwest::Client, String>> = once_cell::sync::Lazy::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(12))
         .user_agent(concat!("LucentObsidian/", env!("CARGO_PKG_VERSION"), " (Windows)"))
         .build()
         .map_err(|e| e.to_string())
+});
+
+pub(super) fn client() -> Result<reqwest::Client, String> {
+    SHARED_CLIENT.clone()
 }
 
 /// Every version of a song LRCLIB has, whatever its length.

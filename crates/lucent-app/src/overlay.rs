@@ -273,9 +273,17 @@ pub fn cursor() -> Option<(i32, i32)> {
 /// (narrower on a stretched screen).
 pub fn bar_rect(work: RECT, scale: f64, sx: f64, height: f64, pad: f64, offset: f64, position: &str) -> RECT {
     let across = (height * sx).round() as i32;
+    let room = ((work.right - work.left - across) as f64 / sx + pad).max(0.0);
+    let off = ((offset.min(room) - pad) * sx).round() as i32;
     match position {
-        "left" => RECT { left: work.left, top: work.top, right: work.left + across, bottom: work.bottom },
-        "right" => RECT { left: work.right - across, top: work.top, right: work.right, bottom: work.bottom },
+        "left" => {
+            let l = work.left + off;
+            RECT { left: l, top: work.top, right: l + across, bottom: work.bottom }
+        }
+        "right" => {
+            let r = work.right - off;
+            RECT { left: r - across, top: work.top, right: r, bottom: work.bottom }
+        }
         _ => window_rect(work, scale, height, pad, offset, position == "top"),
     }
 }

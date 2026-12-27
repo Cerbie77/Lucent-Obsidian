@@ -3736,11 +3736,16 @@ impl Dock {
                 (Target::Tray { id, pin }, v, Vec::new())
             }
             Act::PowerMenu => {
+                let bi = |fr, en| lucent_core::i18n::bi(self.lang, fr, en);
                 let v = vec![
                     e(Action::Lock, ui("sysmenu.lock"), false),
                     e(Action::Sleep, ui("sysmenu.sleep"), false),
                     e(Action::Restart, ui("sysmenu.restart"), true),
                     e(Action::Shutdown, ui("sysmenu.shutdown"), false),
+                    e(Action::Shutdown15, bi("Arrêter dans 15 min", "Shut down in 15 min"), true),
+                    e(Action::Shutdown30, bi("Arrêter dans 30 min", "Shut down in 30 min"), false),
+                    e(Action::Shutdown60, bi("Arrêter dans 1 h", "Shut down in 1 hr"), false),
+                    e(Action::ShutdownCancel, bi("Annuler l'arrêt programmé", "Cancel shutdown timer"), false),
                 ];
                 (Target::Power, v, vec![Self::confirm_label(self.lang, Action::Restart), Self::confirm_label(self.lang, Action::Shutdown)])
             }
@@ -4004,6 +4009,10 @@ impl Dock {
                 Action::Sleep => P::Sleep,
                 Action::RestartConfirm => P::Restart,
                 Action::ShutdownConfirm => P::Shutdown,
+                Action::Shutdown15 => P::ShutdownIn(15),
+                Action::Shutdown30 => P::ShutdownIn(30),
+                Action::Shutdown60 => P::ShutdownIn(60),
+                Action::ShutdownCancel => P::CancelShutdown,
                 _ => return None,
             };
             self.widgets.close();

@@ -43,8 +43,12 @@ $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 Set-Content -Path "$setup.sha256" -Value "$hash  $(Split-Path $setup -Leaf)" -Encoding ascii -NoNewline
 
 if ($Sign) {
-    npx --no-install tauri signer sign $setup
-    if ($LASTEXITCODE -ne 0) { throw "signing failed (TAURI_SIGNING_PRIVATE_KEY set?)" }
+    if (Get-Command tauri -ErrorAction SilentlyContinue) {
+        tauri signer sign $setup
+    } else {
+        npx --no-install tauri signer sign $setup
+    }
+    if ($LASTEXITCODE -ne 0) { throw "signing failed (install Tauri CLI or set TAURI_SIGNING_PRIVATE_KEY)" }
     $name = Split-Path $setup -Leaf
     $feed = [ordered]@{
         version  = $version
