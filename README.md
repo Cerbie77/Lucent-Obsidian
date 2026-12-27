@@ -46,7 +46,7 @@ On top of upstream **v3.0.30** (`d78f438`), this fork includes:
 - **API poller bounds**: adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
 - **Release script portability**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`.
 
-Full details in **[CHANGELOG.md](CHANGELOG.md)** · Commit [`b55180e`](https://github.com/Cerbie77/Lucent-Obsidian/commit/b55180e).
+Full details in **[CHANGELOG.md](CHANGELOG.md)** · Commits [`b55180e`](https://github.com/Cerbie77/Lucent-Obsidian/commit/b55180e), [`1004dc3`](https://github.com/Cerbie77/Lucent-Obsidian/commit/1004dc3).
 
 ![The music player pulled off the bar, with live lyrics](docs/player.jpg)
 
@@ -59,19 +59,10 @@ Full details in **[CHANGELOG.md](CHANGELOG.md)** · Commit [`b55180e`](https://g
 - **File Shelf.** Drop files directly on the shelf to keep them one click away.
 - **Games.** The bar hides in front of a game and gives its memory back while you play.
 - **Your look.** Thirteen themes in glass, stone and plain colours, a bar colour or gradient of your own, six styles for the app icons, your own picture or GIF as the Start button or as an app's icon, a bar on any edge and on every screen.
+- **Tray icons.** Drag an icon from Hidden icons to a gap between apps to pin it (right-click to open its menu or remove it).
 - Pinned and open apps, search, calendar, weather, prayer times, system stats, clipboard history and the other widgets of Lucent.
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
-
-## Coming from Lucent
-
-Press the update button in Lucent's Settings, or run the installer above. Lucent Obsidian takes its place: the old app is uninstalled and your settings, pinned apps, widgets and pictures are copied on the first start. The old data stays in `%APPDATA%\lucent` as a backup.
-
-If you installed Lucent with the `.msi` file, Windows asks for administrator rights to remove it.
-
-**Tray icons.** Drag an icon from Hidden icons to a gap between apps. A check mark shows where you can pin it. Press Esc or release away from the bar to cancel. Right-click a pinned icon to open its menu or remove it. Lucent remembers its position while the app is closed.
-
-For custom CSS and recipe import and export, see [Lucent 2.1.6](https://github.com/Ayoub-Yone/Lucent/releases/tag/v2.1.6).
 
 ## Good to know
 
