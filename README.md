@@ -40,7 +40,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Clipboard URL quick-open & live search**: single-line `http://` and `https://` entries show a hover **Open** button, and the flyout includes a live search filter (`Escape` clears first, then closes).
 - **Free Storage per-drive picker**: choose any detected fixed drive (`System`, `C:`, `D:`, ...) in widget options, with low-space (`< 10%`) warning highlighting.
 - **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
-- **Diagnostics Markdown summary**: adds `diagnostics::markdown_summary()` producing a sanitized Markdown snapshot (version, uptime, GPU, monitor count, recent errors) ready to paste into bug reports.
+- **Diagnostics Markdown summary**: adds `diagnostics::markdown_summary()` and a **Copy summary** button in **Settings > About > Diagnostics** to copy a sanitized snapshot (version, uptime, GPU, monitor count, recent errors) for bug reports.
 
 ### Performance
 - **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches with `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.
@@ -56,6 +56,8 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Lucent Stage WebView & JS**: disables browser accelerator keys (`F5`, `Ctrl+P`, `Ctrl+S`, `Ctrl+F`), pauses idle clock/video timers, fixes `storage` null crashes and `#seek` arrow double-seeking, guards `formatToParts` and `c.sync`, matches `title` + `artist` in `ahead()`, escapes CSS `url(...)`, and coalesces `resize` with `requestAnimationFrame`.
 - **Google Trends RSS parsing**: unwraps `<![CDATA[...]]>`, decodes numeric XML entities (`&#...;` / `&#x...;`), and slices the UTF-16 registry buffer cleanly.
 - **NSIS `/WIPEDATA` uninstall**: checks `HKLM` MSI `Lucent` in addition to `HKCU` before removing `%APPDATA%\lucent`.
+- **Diagnostics summary cache key**: includes `capture_visible` so toggling screenshot visibility refreshes the displayed render mode immediately.
+- **Rust 2024 binding mode fix**: removed redundant `ref mut` inside `power::poll_warning()` so `lucent-core` compiles cleanly under edition 2024.
 
 ### Security & Reliability
 - **Updater hardening**: `BusyGuard` prevents `BUSY` from wedging on panic, 256 MiB chunk-loop download cap, `https://` enforcement outside `LUCENT_UPDATE_FEED`, and SemVer numeric pre-release ordering (`alpha.2` < `alpha.10`).

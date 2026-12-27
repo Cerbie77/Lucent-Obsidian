@@ -2,7 +2,7 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.30+fixes] - 2026-12-27 (`b55180e`, `1004dc3`, `570a0fe`)
+## [3.0.30+fixes] - 2026-12-27 (`b55180e`, `1004dc3`, `570a0fe`, `5219616`)
 
 ### Features
 - **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.
@@ -11,7 +11,7 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 - **Bluetooth battery percentage (`crates/lucent-app/src/widgets/system.rs`)** *(upstream #302)*: Displayed color-coded battery percentages (reusing `devices::ring_color`) for connected Bluetooth devices in `radio_list()` when Windows reports a level.
 - **Wi-Fi signal percentage (`crates/lucent-app/src/widgets/system.rs`)**: Displayed color-coded signal quality percentages for available Wi-Fi networks in `radio_list()`.
 - **Opt-in browser profile separation (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-core/src/win32/apps_enum.rs`, `crates/lucent-app/src/settings.rs`, `crates/lucent-app/src/main.rs`)** *(upstream #286)*: Added `separate_browser_profiles` (default `false`, preserving existing pin-matching behavior) with a **Separate browser profiles** toggle in Settings to split Chromium profile AUMIDs (e.g. `Chrome.Profile2`, `MSEdge.UserData.Profile1`) into distinct taskbar entries.
-- **Diagnostics Markdown summary (`crates/lucent-core/src/diagnostics.rs`)**: Added `markdown_summary()` producing a sanitized Markdown snapshot (version, uptime, GPU, monitor count, recent errors) ready to paste into bug reports (with unit tests).
+- **Diagnostics Markdown summary (`crates/lucent-core/src/diagnostics.rs`, `crates/lucent-app/src/settings.rs`)**: Added `markdown_summary()` producing a sanitized Markdown snapshot (version, uptime, GPU, monitor count, recent errors) wired to a **Copy summary** button in **Settings > About > Diagnostics** (with unit tests).
 - **Calendar Join meeting button (`crates/lucent-app/src/widgets/calendar.rs`)**: Added `is_meeting_url()` detecting Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, and GoToMeeting links and rendered a one-click **Join** pill button on matching agenda rows (with unit tests).
 - **Clipboard URL quick-open & live search (`crates/lucent-app/src/widgets/clipboard.rs`)**: Added `web_url()` detection for single-line `http://` / `https://` clipboard entries with a hover **Open** button (`glyph::OPEN`), plus a live search box inside the Clipboard flyout (Escape clears the query first, then closes the flyout).
 - **Free Storage per-drive picker (`crates/lucent-app/src/widgets/system.rs`)**: Added a `drive` widget option letting users pick any detected fixed drive (`System`, `C:`, `D:`, ...) from `telemetry::details` while showing the drive letter on the tile and highlighting low space (`< 10%` free) in red.
@@ -40,6 +40,8 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
   - Exempted `#seek` from global `ArrowLeft`/`ArrowRight` ±5 s handling so keyboard arrow presses don't double-seek.
 - **Google Trends RSS parsing (`crates/lucent-core/src/providers/trends.rs`)**: Unwrapped `<![CDATA[...]]>` and decoded numeric XML entities (`&#...;` / `&#x...;`) without breaking unbound `<ht:*>` prefixes; sliced the UTF-16 registry buffer to `size / 2` in `country()`.
 - **NSIS `/WIPEDATA` uninstall check (`packaging/nsis/installer.nsi`)**: Added `un.HasMsiLucent` to check `HKLM` for the machine-wide MSI edition of Lucent (in addition to `HKCU`) before removing `%APPDATA%\lucent`.
+- **Diagnostics summary cache key (`crates/lucent-app/src/diag.rs`)**: Included `capture_visible` in the 2 s cache key so toggling screenshot visibility updates the Diagnostics row immediately.
+- **Rust 2024 binding mode (`crates/lucent-core/src/win32/power.rs`)**: Removed redundant `ref mut` inside implicitly-borrowing `as_mut()` pattern in `poll_warning()`.
 
 ### Security & Reliability
 - **Updater (`crates/lucent-app/src/update.rs`, `crates/lucent-core/src/updater.rs`)**:

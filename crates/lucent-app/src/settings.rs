@@ -3617,8 +3617,17 @@ impl State {
                     ui.label(value, 12.0, 500, ui.at(r, lw + 12.0, vw), vw, cy, Align::Start, t.text);
                 }
                 let y = r[1] + rows.len() as f32 * 22.0 + 10.0;
-                if pills(ui, [r[0], y, r[2], PILL_H], &[(native(lang, Text::DiagExport).to_string(), None, true)], true).is_some() {
-                    p.acts.push(Act::DiagExport(self.hwnd, lang.code()));
+                let items = [
+                    (native(lang, Text::DiagExport).to_string(), None, true),
+                    (lucent_core::i18n::bi(lang, "Copier le résumé", "Copy summary").to_string(), None, false),
+                ];
+                match pills(ui, [r[0], y, r[2], PILL_H], &items, true) {
+                    Some(0) => p.acts.push(Act::DiagExport(self.hwnd, lang.code())),
+                    Some(1) => {
+                        let md = lucent_core::diagnostics::markdown_summary(env!("CARGO_PKG_VERSION"), &crate::diag::gpu_line());
+                        crate::overlay::set_clipboard_text(&md);
+                    }
+                    _ => {}
                 }
             }
             Custom::Recipes => {

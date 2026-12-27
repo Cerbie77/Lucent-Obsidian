@@ -76,7 +76,7 @@ pub fn scheduled() -> Option<(bool, u64)> {
 /// Fires once when an active timer enters the 5-minute (`<= 300s`) or 1-minute (`<= 60s`) window.
 pub fn poll_warning() -> Option<(bool, u64)> {
     let mut guard = SCHEDULED.lock();
-    let (is_restart, deadline, ref mut mask) = (*guard).as_mut()?;
+    let (is_restart, deadline, mask) = (*guard).as_mut()?;
     let now = Instant::now();
     if *deadline <= now {
         *guard = None;

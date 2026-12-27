@@ -63,8 +63,9 @@ pub fn screens_line(monitors: &[Value]) -> String {
 pub fn summary(s: &Settings, lang: Lang) -> Vec<(String, String)> {
     static CACHE: Mutex<Option<(Instant, String, Vec<(String, String)>)>> = Mutex::new(None);
     let mut cache = CACHE.lock();
-    if let Some((at, key, rows)) = cache.as_ref() {
-        if at.elapsed() < Duration::from_secs(2) && *key == format!("{}{}", s.theme, lang.code()) {
+    let key = format!("{}|{}|{}", s.theme, lang.code(), s.capture_visible);
+    if let Some((at, cached_key, rows)) = cache.as_ref() {
+        if at.elapsed() < Duration::from_secs(2) && *cached_key == key {
             return rows.clone();
         }
     }
@@ -91,7 +92,7 @@ pub fn summary(s: &Settings, lang: Lang) -> Vec<(String, String)> {
         diagnostics::sanitize_snapshot(&mut v);
         r.1 = v.as_str().unwrap_or_default().to_string();
     }
-    *cache = Some((Instant::now(), format!("{}{}", s.theme, lang.code()), rows.clone()));
+    *cache = Some((Instant::now(), key, rows.clone()));
     rows
 }
 
