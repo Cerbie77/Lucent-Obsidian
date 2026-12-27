@@ -49,6 +49,7 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 - **NSIS `/WIPEDATA` uninstall check (`packaging/nsis/installer.nsi`)**: Added `un.HasMsiLucent` to check `HKLM` for the machine-wide MSI edition of Lucent (in addition to `HKCU`) before removing `%APPDATA%\lucent`.
 - **Diagnostics summary cache key (`crates/lucent-app/src/diag.rs`)**: Included `capture_visible` and `gpu_line()` in the 2 s cache key so toggling screenshot visibility or GPU preference updates Diagnostics immediately.
 - **Stale GPU list on processor switch (`crates/lucent-app/src/diag.rs`, `crates/lucent-app/src/main.rs`)**: Added `diag::clear_gpus()` and called it when `gpu_preference` changes so **Settings > Advanced > GPU > In use** only lists the active adapter instead of accumulating previously used GPUs.
+- **Scrollable Settings sidebar (`crates/lucent-app/src/settings.rs`)**: Replaced `ui.clipped` with `ui.scroll(NAV_SCROLL, ...)` on the left navigation list so lower tabs (**Advanced**, **About**) are never cut off on shorter windows or higher DPI scales.
 - **Rust 2024 binding mode (`crates/lucent-core/src/win32/power.rs`)**: Removed redundant `ref mut` inside implicitly-borrowing `as_mut()` pattern in `poll_warning()`.
 
 ### Security & Reliability

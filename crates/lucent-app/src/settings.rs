@@ -49,6 +49,7 @@ const FIELD_H: f32 = 32.0;
 /// `Ui::scroll` ids: the pane, the search results.
 const PANE: u64 = 10;
 const RESULTS: u64 = 11;
+const NAV_SCROLL: u64 = 12;
 /// A search jump outlines its row this long.
 const FLASH: Duration = Duration::from_millis(1400);
 /// City / mosque search starts this long after the last key.
@@ -2644,30 +2645,34 @@ impl State {
             }
         } else {
             let mut pick = None;
-            ui.clipped(area, |ui| {
-                let mut y = top;
+            let nav_h: f32 = NAV.iter().map(|(_, items)| 20.0 + items.len() as f32 * 34.0 + 6.0).sum();
+            self.hot.push(area);
+            ui.scroll(NAV_SCROLL, area, nav_h, |ui, off| {
+                let mut y = top - off;
                 for (group, items) in NAV {
                     ui.label(&tr(lang, group).to_uppercase(), 10.0, 600, ui.at(sb, pad, iw), iw, y + 8.0, Align::Start, t.faint);
                     y += 20.0;
                     for &tab in items.iter() {
                         let row = [area[0], y, area[2], 32.0];
-                        self.hot.push(row);
-                        let on = tab == self.tab;
-                        // 2.x: the current tab is a lit glass row with a hairline, never an accent fill.
-                        if on {
-                            ui.quad(Quad::new(row[0], row[1], row[2], row[3], veil(&t, 0.09)).radius(10.0).border(1.0, veil(&t, 0.12)));
-                        } else if ui.hovered(row) {
-                            ui.quad(Quad::new(row[0], row[1], row[2], row[3], veil(&t, 0.05)).radius(10.0));
-                        }
-                        // Icon tile: 22 px, its corners rounded in the picture (≈ radius 6: row 8 - padding 5, concentric).
-                        let tile = [ui.at(row, 6.0, 22.0), y + 5.0, 22.0, 22.0];
-                        if !ui.loaded_icon(nav_key(tab), tile) {
-                            ui.quad(Quad::new(tile[0], tile[1], tile[2], tile[3], nav_tint(tab)).radius(6.0));
-                        }
-                        let lw = row[2] - 44.0;
-                        ui.label(tab_label(lang, tab), 12.5, if on { 600 } else { 500 }, ui.at(row, 36.0, lw), lw, y + 16.0, Align::Start, t.text);
-                        if ui.clicked(row) {
-                            pick = Some(tab);
+                        if row[1] + row[3] >= area[1] && row[1] <= area[1] + area[3] {
+                            self.hot.push(row);
+                            let on = tab == self.tab;
+                            // 2.x: the current tab is a lit glass row with a hairline, never an accent fill.
+                            if on {
+                                ui.quad(Quad::new(row[0], row[1], row[2], row[3], veil(&t, 0.09)).radius(10.0).border(1.0, veil(&t, 0.12)));
+                            } else if ui.hovered(row) {
+                                ui.quad(Quad::new(row[0], row[1], row[2], row[3], veil(&t, 0.05)).radius(10.0));
+                            }
+                            // Icon tile: 22 px, its corners rounded in the picture (≈ radius 6: row 8 - padding 5, concentric).
+                            let tile = [ui.at(row, 6.0, 22.0), y + 5.0, 22.0, 22.0];
+                            if !ui.loaded_icon(nav_key(tab), tile) {
+                                ui.quad(Quad::new(tile[0], tile[1], tile[2], tile[3], nav_tint(tab)).radius(6.0));
+                            }
+                            let lw = row[2] - 44.0;
+                            ui.label(tab_label(lang, tab), 12.5, if on { 600 } else { 500 }, ui.at(row, 36.0, lw), lw, y + 16.0, Align::Start, t.text);
+                            if ui.clicked(row) {
+                                pick = Some(tab);
+                            }
                         }
                         y += 34.0;
                     }
