@@ -30,7 +30,7 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 ### Features
 - **Bluetooth battery percentage (`crates/lucent-app/src/widgets/system.rs`)** *(upstream #302)*: Displayed color-coded battery percentages (reusing `devices::ring_color`) for connected Bluetooth devices in `radio_list()` when Windows reports a level.
 - **Scheduled shutdown timer (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`)** *(upstream #289)*: Added `PowerAction::ShutdownIn(u32)` (`shutdown.exe /s /t <secs>`) and `PowerAction::CancelShutdown` (`shutdown.exe /a`), exposing **Shut down in 15 min / 30 min / 1 hr** and **Cancel shutdown timer** in the Power menu (with unit tests).
-- **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule — vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker (`CATALOG` count `68` → `69`).
+- **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker (`CATALOG` count `68` → `69`).
 
 ### Security & Reliability
 - **Updater (`crates/lucent-app/src/update.rs`, `crates/lucent-core/src/updater.rs`)**:
