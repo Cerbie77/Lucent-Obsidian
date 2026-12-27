@@ -2,16 +2,16 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.30+features] - 2026-12-27
+## [3.0.30+fixes] - 2026-12-27 (`b55180e`, `1004dc3`)
 
-### Added
-- **Spacer widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)**: Added a `spacer` widget (`1x1`, `2x1`, `3x1`) under Utilities to push icon and widget groups apart on the bar (`CATALOG` count `69` → `70`).
-- **Power menu restart timers & live countdown (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`)**: Added **Restart in 15 min / 30 min / 1 hr** (`PowerAction::RestartIn(u32)`) alongside the shutdown timers, tracked active timer deadlines via `power::scheduled()`, and displayed the live remaining countdown on the **Cancel timer** menu row.
-- **Calendar "Join" meeting button (`crates/lucent-app/src/widgets/calendar.rs`)**: Added `is_meeting_url()` detecting Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, and GoToMeeting links and rendered a one-click **Join** pill button on matching agenda rows (with unit tests).
+### Features
+- **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.
+- **Spacer widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)**: Added a `spacer` widget (`1x1`, `2x1`, `3x1`) under Utilities to push icon and widget groups apart on the bar (`CATALOG` count `68` -> `70`).
+- **Scheduled shutdown & restart timers with live countdown (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`)** *(extends upstream #289)*: Added `PowerAction::ShutdownIn(u32)` (`shutdown.exe /s /t <secs>`), `PowerAction::RestartIn(u32)` (`shutdown.exe /r /t <secs>`), and `PowerAction::CancelShutdown` (`shutdown.exe /a`), tracked active timer deadlines via `power::scheduled()`, and exposed **Shut down / Restart in 15 min, 30 min, or 1 hr** plus **Cancel timer** with a live remaining countdown in the Power menu (with unit tests).
+- **Bluetooth battery percentage (`crates/lucent-app/src/widgets/system.rs`)** *(upstream #302)*: Displayed color-coded battery percentages (reusing `devices::ring_color`) for connected Bluetooth devices in `radio_list()` when Windows reports a level.
+- **Calendar Join meeting button (`crates/lucent-app/src/widgets/calendar.rs`)**: Added `is_meeting_url()` detecting Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, and GoToMeeting links and rendered a one-click **Join** pill button on matching agenda rows (with unit tests).
 - **Clipboard URL quick-open (`crates/lucent-app/src/widgets/clipboard.rs`)**: Added `web_url()` detection for single-line `http://` / `https://` clipboard entries and a hover **Open** button (`glyph::OPEN`) to launch the link directly (with unit tests).
 - **Pomodoro auto Do Not Disturb (`crates/lucent-app/src/widgets/utility.rs`)**: Automatically enables Do Not Disturb when starting a focus round (only if it was not already enabled) and restores it off when the focus round pauses, resets, or completes.
-
-## [3.0.30+fixes] - 2026-12-27 (`b55180e`)
 
 ### Performance
 - **UI shader (`crates/lucent-render/src/ui.wgsl`)** *(ref upstream #291)*: Compute `dpdx`/`dpdy` once in uniform control flow and branch with `textureSampleGrad` so untextured solid, gradient, and shadow quads perform **0 texture fetches** instead of 3 wasted samples per pixel, and textured quads sample only the single texture they use.
@@ -35,11 +35,6 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
   - Exempted `#seek` from global `ArrowLeft`/`ArrowRight` ±5 s handling so keyboard arrow presses don't double-seek.
 - **Google Trends RSS parsing (`crates/lucent-core/src/providers/trends.rs`)**: Unwrapped `<![CDATA[...]]>` and decoded numeric XML entities (`&#...;` / `&#x...;`) without breaking unbound `<ht:*>` prefixes; sliced the UTF-16 registry buffer to `size / 2` in `country()`.
 - **NSIS `/WIPEDATA` uninstall check (`packaging/nsis/installer.nsi`)**: Added `un.HasMsiLucent` to check `HKLM` for the machine-wide MSI edition of Lucent (in addition to `HKCU`) before removing `%APPDATA%\lucent`.
-
-### Features
-- **Bluetooth battery percentage (`crates/lucent-app/src/widgets/system.rs`)** *(upstream #302)*: Displayed color-coded battery percentages (reusing `devices::ring_color`) for connected Bluetooth devices in `radio_list()` when Windows reports a level.
-- **Scheduled shutdown timer (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`)** *(upstream #289)*: Added `PowerAction::ShutdownIn(u32)` (`shutdown.exe /s /t <secs>`) and `PowerAction::CancelShutdown` (`shutdown.exe /a`), exposing **Shut down in 15 min / 30 min / 1 hr** and **Cancel shutdown timer** in the Power menu (with unit tests).
-- **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker (`CATALOG` count `68` → `69`).
 
 ### Security & Reliability
 - **Updater (`crates/lucent-app/src/update.rs`, `crates/lucent-core/src/updater.rs`)**:
