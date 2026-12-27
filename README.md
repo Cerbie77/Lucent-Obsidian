@@ -10,6 +10,8 @@ A glass bar that replaces the Windows 10 and 11 taskbar (x64). It is the next ve
 
 [Join the Discord](https://discord.gg/y2U57CQ5CC) · [Support the project on Ko-fi](https://ko-fi.com/ayoubyone)
 
+> **Fork updates (`v3.0.30+fixes`):** This fork includes shader performance optimizations, bug fixes (upstream #282, #290, #303, #291), new features (Divider widget #284, Power menu shutdown timer #289, Bluetooth battery % #302), Stage WebView/JS fixes, and updater/DB/HTTP hardening. See **[CHANGELOG.md](CHANGELOG.md)** for the full list.
+
 ![The music player pulled off the bar, with live lyrics](docs/player.jpg)
 
 ## What it does

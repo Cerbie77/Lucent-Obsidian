@@ -1,0 +1,46 @@
+# Changelog
+
+Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
+
+## [3.0.30+fixes] - 2026-12-27 (`b55180e`)
+
+### Performance
+- **UI shader (`crates/lucent-render/src/ui.wgsl`)** *(ref upstream #291)*: Compute `dpdx`/`dpdy` once in uniform control flow and branch with `textureSampleGrad` so untextured solid, gradient, and shadow quads perform **0 texture fetches** instead of 3 wasted samples per pixel, and textured quads sample only the single texture they use.
+- **Glass composite shader (`crates/lucent-render/src/glass.wgsl`)** *(ref upstream #291)*: Early-return `0.0` in `dropletPx` when `u_hoverActive() <= 0.0001` (skipping `tanh` and two `exp` calls per pixel while idle). Skip RGB prism dispersion samples on the flat interior (`bevel2 <= 0.0`) and skip `clearTex` when `sharpMix <= 0.001`.
+- **Shared HTTP clients (`crates/lucent-core/src/providers/`)**: Cache shared `once_cell::sync::Lazy<reqwest::Client>` instances instead of recreating TLS contexts and connection pools per request (`lyrics::client()` is reused by `lyrics`, `clip`, `mood`, `queue`, `rates`, and `trends`; `chat.rs` and `site_icon.rs` cache their own clients).
+- **Stage action worker (`crates/lucent-app/src/stage.rs`)**: Reuse a single `lucent-stage-act` worker thread for fast commands (play/pause, seek, 50 ms volume drags) instead of spawning a new OS thread on every event.
+
+### Bug Fixes
+- **Left/right edge offset (`crates/lucent-app/src/overlay.rs`)** *(upstream #303)*: Applied `offset` and `pad` clamping in `bar_rect()` for `"left"` and `"right"` positions, matching `window_rect()`.
+- **Game mode on secondary monitors (`crates/lucent-app/src/watch.rs`)** *(upstream #282)*: Required `f.game && f.monitor == d.monitor` when `keep_others` is enabled so another monitor's bar does not flash off during `GAME_LEAVE_GRACE` when focus moves to a non-game window.
+- **Start menu action bar click-through (`crates/lucent-app/src/widgets/start.rs`)** *(upstream #290)*: Consumed `ui.input.release` and `ui.input.press_at` when clicking `pin_bar` actions/close/color swatches, `folder_bar` actions/close, `radio_tile` chevron/right-click, and `switch_tile` remove badges so clicks do not fall through to launch the app underneath.
+- **Lucent Stage WebView & JS (`crates/lucent-app/src/stage.rs`, `crates/lucent-app/src/stage/index.html`)**:
+  - Disabled browser accelerator keys via `ICoreWebView2Settings3::SetAreBrowserAcceleratorKeysEnabled(false)` (blocks `F5`, `Ctrl+P`, `Ctrl+S`, `Ctrl+F`).
+  - Guarded `formatToParts` lookups in `clock()` with safe fallbacks.
+  - Paused the 1 s `clock()` and 400 ms video sync intervals while `idle === true` (and refreshed the clock when waking).
+  - Null-checked `e.newValue` in the `storage` listener for `clock:size`.
+  - Coalesced `resize` updates with `requestAnimationFrame`.
+  - Escaped CSS `url(...)` values via `cssUrl()`.
+  - Matched both `title` and `artist` in `ahead()` before falling back to `title` only.
+  - Guarded missing `c.sync` in `videoTime()`.
+  - Exempted `#seek` from global `ArrowLeft`/`ArrowRight` ±5 s handling so keyboard arrow presses don't double-seek.
+- **Google Trends RSS parsing (`crates/lucent-core/src/providers/trends.rs`)**: Unwrapped `<![CDATA[...]]>` and decoded numeric XML entities (`&#...;` / `&#x...;`) without breaking unbound `<ht:*>` prefixes; sliced the UTF-16 registry buffer to `size / 2` in `country()`.
+- **NSIS `/WIPEDATA` uninstall check (`packaging/nsis/installer.nsi`)**: Added `un.HasMsiLucent` to check `HKLM` for the machine-wide MSI edition of Lucent (in addition to `HKCU`) before removing `%APPDATA%\lucent`.
+
+### Features
+- **Bluetooth battery percentage (`crates/lucent-app/src/widgets/system.rs`)** *(upstream #302)*: Displayed color-coded battery percentages (reusing `devices::ring_color`) for connected Bluetooth devices in `radio_list()` when Windows reports a level.
+- **Scheduled shutdown timer (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`)** *(upstream #289)*: Added `PowerAction::ShutdownIn(u32)` (`shutdown.exe /s /t <secs>`) and `PowerAction::CancelShutdown` (`shutdown.exe /a`), exposing **Shut down in 15 min / 30 min / 1 hr** and **Cancel shutdown timer** in the Power menu (with unit tests).
+- **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule — vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker (`CATALOG` count `68` → `69`).
+
+### Security & Reliability
+- **Updater (`crates/lucent-app/src/update.rs`, `crates/lucent-core/src/updater.rs`)**:
+  - Added a `BusyGuard` `Drop` guard so `BUSY` cannot remain permanently stuck after a panic.
+  - Enforced a 256 MiB download cap inside the `chunk()` loop (not just `with_capacity`).
+  - Required `https://` for remote update URLs unless `LUCENT_UPDATE_FEED` is explicitly set for dry runs.
+  - Updated `key()` to compare numeric SemVer pre-release identifiers numerically (`alpha.2` < `alpha.10`) with a unit test.
+- **SQLite startup & recovery (`crates/lucent-core/src/storage/db.rs`)**: Switched startup check from `PRAGMA integrity_check` to `PRAGMA quick_check`, triggered `rebuild()` only on actual corruption (`DatabaseCorrupt` / `NotADatabase` or non-`"ok"` output) instead of transient errors like `SQLITE_BUSY`, and removed stale `.db.rebuild-wal` / `-shm` files before rebuilding.
+- **Site icon fetcher (`crates/lucent-core/src/providers/site_icon.rs`)**: Added `is_public_url()` and a custom redirect policy blocking non-HTTP(S) schemes, `localhost`, loopback, private, link-local, unspecified, and IPv4-mapped IPv6 literals (with unit tests). Used unique per-fetch `.part` temp filenames and cleaned them up on rename failure.
+- **API poller bounds (`crates/lucent-core/src/providers/api_poller.rs`)**: Added a 10 s `connect_timeout` on `CLIENT` and capped `send_json()` reads at 8 MiB.
+
+### Build Hygiene
+- **Release script (`scripts/build-release.ps1`)**: Preferred a globally installed `tauri` CLI when `-Sign` is passed, falling back to `npx --no-install tauri signer sign`.
