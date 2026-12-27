@@ -1,44 +1,54 @@
 # Lucent Obsidian (Cerbie77 Fork)
 
-A glass bar that replaces the Windows 10 and 11 taskbar (x64). This is a fork of [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) (itself the native Rust rewrite of [Lucent](https://github.com/Ayoub-Yone/Lucent)): no WebView, no browser engine in the bar (only the full-screen music player opens one, for the video, and closes it with it).
+A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a fork of [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) (the Rust rewrite of [Lucent](https://github.com/Ayoub-Yone/Lucent)): no WebView and no browser engine in the bar (only the optional full-screen music player, Lucent Stage, opens WebView2 for video playback and closes it when dismissed).
 
-### Download
+## Download
 
-- **This fork (includes the fixes and features below):** grab the latest installer artifact from **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** (or **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** when published).
+- **This fork (`v3.0.30+fixes`):** grab the installer artifact from **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** (or **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** when published).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
-2. Run it. If SmartScreen warns you (the app is not signed), click **More info**, then **Run anyway**.
-3. The bar appears at the bottom of the screen. Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back.
+2. Run it. Because the installer is unsigned, Windows SmartScreen may prompt you: click **More info**, then **Run anyway**.
+3. The bar appears on your screen edge. Press **Ctrl + Alt + Shift + R** at any time to restore the Windows taskbar immediately.
 
-Upstream project links: [Discord](https://discord.gg/y2U57CQ5CC) · [Ko-fi (Ayoub-Yone)](https://ko-fi.com/ayoubyone)
+![The music player pulled off the bar, with live lyrics](docs/player.jpg)
 
-> **Fork updates (`v3.0.30+fixes`):** See the breakdown below or **[CHANGELOG.md](CHANGELOG.md)** for file-by-file details.
+## What It Does
 
-## Improvements & Fixes in This Fork
+- **Apps & taskbar replacement:** Pinned and running apps, window previews, jump lists, per-app volume scrolling, drag-and-drop pinning (`.lnk`, `.url`, `.exe`, folders), drag-to-pin tray icons from Hidden Icons, and multi-monitor bars on any screen edge (top, bottom, left, or right) with configurable edge offset.
+- **Music & Lucent Stage:** Live cover-art colors and music wave on the bar, detachable floating mini player with synced lyrics, and **Lucent Stage** (full-screen or behind-desktop-icons wallpaper mode) with music video playback, timed lyrics, a movable/stretchable glass clock, and queue list.
+- **70 built-in widgets:** Search, Calendar (with one-click **Join** buttons for online meetings), Day Timeline, Clock & World Clocks, Weather, Prayer Times, Todos, Quick Notes, Pomodoro (with auto Do Not Disturb during focus rounds), Stopwatch, Clipboard History (with hover URL quick-open), File Shelf, App Folders, **Divider** and **Spacer** layout widgets, Virtual Desktops, Gaming Hub, Trending, System stats (CPU, RAM, GPU, temperature, network, storage), Volume, Microphone, Brightness, Wi-Fi, Bluetooth & Device Batteries, Notifications, AI Chat, AI Usage, Revenue/Social/Developer tiles, and more.
+- **Power & quick controls:** Start menu with custom tiles, quick switches (Wi-Fi, Bluetooth, Hotspot, Do Not Disturb, Eco mode, Clear mode), and a Power menu with Lock, Sleep, Restart, Shut down, **scheduled shutdown/restart timers (15 min, 30 min, 1 hr)**, and live countdown cancellation.
+- **Customization:** Thirteen glass, stone, and solid themes, custom bar colors or gradients, six icon styles, custom image/GIF Start button and app icons, adaptive contrast over bright backdrops, and right-to-left layout support across 17 languages.
+- **Games & efficiency:** Hides behind fullscreen apps and games, trims memory while gaming, supports Eco mode, and skips GPU work when the desktop is idle.
+- **Dictation (optional, off by default):** Global hotkey voice-to-text using your own local (e.g., Ollama/Whisper) or configured transcription endpoint.
 
-On top of upstream **v3.0.30** (`d78f438`), this fork includes:
+![The themes of Lucent Obsidian](docs/themes.jpg)
+
+## Improvements & Fixes in This Fork (`v3.0.30+fixes`)
+
+Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details and commits [`b55180e`](https://github.com/Cerbie77/Lucent-Obsidian/commit/b55180e) and [`1004dc3`](https://github.com/Cerbie77/Lucent-Obsidian/commit/1004dc3).
 
 ### New Features
-- **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities** in the widget picker; vertical on top/bottom bars, horizontal on side bars.
-- **Spacer widget**: blank gap widget (`spacer`, `1x1` / `2x1` / `3x1`) under **Utilities** to push icon and widget groups apart on the bar.
+- **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities**; vertical on top/bottom bars, horizontal on side bars.
+- **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart.
 - **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`) and **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown.
-- **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list now show color-coded battery percentages when Windows reports a level.
+- **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list display color-coded battery percentages when Windows reports a level.
 - **Calendar Join meeting button**: agenda rows containing Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, or GoToMeeting links show a one-click **Join** pill button.
-- **Clipboard URL quick-open**: single-line `http://` and `https://` clipboard entries show a hover **Open** button to launch the link directly.
+- **Clipboard URL quick-open**: single-line `http://` and `https://` entries show a hover **Open** button to launch the link directly.
 - **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
 
 ### Performance
-- **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches via `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.
-- **Faster glass composite shader** *(ref upstream #291)*: `glass.wgsl` skips `dropletPx` math (`tanh` + two `exp`) when idle and skips interior RGB prism / `clearTex` samples when unneeded.
-- **Shared HTTP clients**: cached `reqwest::Client` instances replace per-request TLS/pool setup across providers.
+- **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches with `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.
+- **Faster glass composite shader** *(ref upstream #291)*: `glass.wgsl` skips `dropletPx` math (`tanh` + two `exp`) when idle and skips interior RGB prism and `clearTex` fetches when unneeded.
+- **Shared HTTP clients**: cached `once_cell::sync::Lazy<reqwest::Client>` instances replace per-request TLS/pool setup across providers.
 - **Reused Stage action worker**: fast Stage commands (play/pause, seek, volume drags) share one worker thread instead of spawning a new OS thread per event.
 
 ### Bug Fixes
 - **Left/right edge offset** *(upstream #303)*: `bar_rect()` now respects edge distance offset and padding on left and right bars.
 - **Game mode on secondary monitors** *(upstream #282)*: other screens' bars no longer flash off during the game-leave grace window when focus moves to a non-game window.
 - **Start menu click-through** *(upstream #290)*: clicking action buttons, close buttons, color swatches, chevrons, or remove badges consumes the click so it never launches the app underneath.
-- **Lucent Stage WebView & JS**: disables browser accelerator keys (`F5`, `Ctrl+P`, `Ctrl+S`, `Ctrl+F`), pauses idle clock/video timers, fixes `storage` null crash and `#seek` arrow double-seeking, guards `formatToParts` and `c.sync`, matches `title` + `artist` in `ahead()`, escapes CSS `url(...)`, and coalesces `resize` with `requestAnimationFrame`.
+- **Lucent Stage WebView & JS**: disables browser accelerator keys (`F5`, `Ctrl+P`, `Ctrl+S`, `Ctrl+F`), pauses idle clock/video timers, fixes `storage` null crashes and `#seek` arrow double-seeking, guards `formatToParts` and `c.sync`, matches `title` + `artist` in `ahead()`, escapes CSS `url(...)`, and coalesces `resize` with `requestAnimationFrame`.
 - **Google Trends RSS parsing**: unwraps `<![CDATA[...]]>`, decodes numeric XML entities (`&#...;` / `&#x...;`), and slices the UTF-16 registry buffer cleanly.
 - **NSIS `/WIPEDATA` uninstall**: checks `HKLM` MSI `Lucent` in addition to `HKCU` before removing `%APPDATA%\lucent`.
 
@@ -49,48 +59,31 @@ On top of upstream **v3.0.30** (`d78f438`), this fork includes:
 - **API poller bounds**: adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
 - **Release script portability**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`.
 
-Full details in **[CHANGELOG.md](CHANGELOG.md)** · Commits [`b55180e`](https://github.com/Cerbie77/Lucent-Obsidian/commit/b55180e), [`1004dc3`](https://github.com/Cerbie77/Lucent-Obsidian/commit/1004dc3).
+## Good to Know
 
-![The music player pulled off the bar, with live lyrics](docs/player.jpg)
+- **Requirements:** Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds fall back to a frosted surface.
+- **Emergency restore:** Press **Ctrl + Alt + Shift + R** at any time to bring back the Windows taskbar.
+- **In-app updates:** The updater currently checks **upstream** (`Ayoub-Yone/Lucent-Obsidian`) releases and installs only when asked. Accepting an in-app update will overwrite this fork build with upstream. Downloads are verified over HTTPS against a SHA-256 hash and a minisign signature.
+- **Local data & privacy:** No telemetry. Settings, pins, and widget data stay in `%APPDATA%\lucent-obsidian`.
+- **Network usage (feature-scoped):**
+  - **Website Start tiles** fetch icons directly from the site itself (public HTTP/HTTPS targets only, never a third-party favicon service) and cache a copy locally.
+  - **Lyrics** (off by default) send artist, title, album, and track length to free lyrics services ([LRCLIB](https://lrclib.net), LyricsPlus, Unison, then Binimum, lrcmux, Kugou, and NetEase when needed).
+  - **Lucent Stage** goes online only while open (wallpaper mode is off by default). It queries YouTube for the video, lyrics services, Deezer's public catalogue, Google Fonts, and [SponsorBlock](https://sponsor.ajay.app) (hash prefix only). Upcoming queue data is read from local Deezer/Kernl/Liner state or Spotify/YouTube Music when playing.
+  - **Dictation** (off by default) opens the microphone only while recording and sends audio only to the endpoint you configure.
+  - **Trending** queries Google Trends for your country only while the widget is on a bar.
+- **Languages:** 17 languages supported, with right-to-left layout for Arabic, Persian, and Hebrew.
 
-## What it does
+## Verify the Download
 
-- **Music on the bar.** The bar takes the colours of the cover and moves with the sound. Pull the player off the bar to place it anywhere, stretch it, and show the synced lyrics.
-- **Lucent Stage.** The song that plays over the whole screen: its music video, the words as they are sung, a glass clock you can move and stretch, and what comes next. It can also sit behind the desktop icons while music plays.
-- **Volume by scrolling.** Turn the wheel over an app's icon or over the music to change that app's volume only.
-- **Pin by dragging.** Drag shortcuts (`.lnk` or `.url`), programs (`.exe`) or folders from the desktop or Explorer onto the bar. Release at the insertion marker to pin them. Keep the originals in place so the pins can open them.
-- **File Shelf.** Drop files directly on the shelf to keep them one click away.
-- **Games.** The bar hides in front of a game and gives its memory back while you play.
-- **Your look.** Thirteen themes in glass, stone and plain colours, a bar colour or gradient of your own, six styles for the app icons, your own picture or GIF as the Start button or as an app's icon, a bar on any edge and on every screen.
-- **Tray icons.** Drag an icon from Hidden icons to a gap between apps to pin it (right-click to open its menu or remove it).
-- Pinned and open apps, search, calendar, weather, prayer times, system stats, clipboard history and the other widgets of Lucent.
-
-![The themes of Lucent Obsidian](docs/themes.jpg)
-
-## Good to know
-
-- Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds keep a frosted surface.
-- **Ctrl + Alt + Shift + R** gives the Windows taskbar back at any time.
-- Updates: the in-app updater currently checks **upstream** (`Ayoub-Yone/Lucent-Obsidian`) releases and installs one only when you ask for it. Accepting an in-app update will replace this fork build with upstream. Each update is checked over HTTPS against a SHA-256 hash and a minisign signature before it runs.
-- No telemetry. Your data stays in `%APPDATA%\lucent-obsidian`.
-- A Start menu tile that opens a website gets that site's own icon: Lucent asks the site for it (and whatever address the site keeps its icon at), never a favicon service, and keeps a copy.
-- Lyrics are off by default: turning them on sends the artist, title, album and length of the song that plays to free lyrics services: [LRCLIB](https://lrclib.net), LyricsPlus and Unison, then Binimum, lrcmux, Kugou and NetEase when none of those has its words timed.
-- Lucent Stage goes online only while it is open (its wallpaper mode is off by default). It sends the artist and the title to YouTube to find the video, which YouTube's own player shows, to the lyrics services above and to Deezer's public catalogue, and it loads fonts from Google Fonts. [SponsorBlock](https://sponsor.ajay.app) says which parts of a video are not the song: it gets the start of a hash, never the video. To show the next songs, Lucent reads the queue that Deezer, Kernl or Liner keeps on this PC, or asks Spotify or YouTube Music for the playlist that plays.
-- Dictation is off by default. The microphone is open only while you dictate, and your voice goes only to the server you chose: this PC, or the address you typed.
-- The Trending widget asks Google Trends for your country's list, only while it is on a bar.
-- 17 languages, Arabic, Persian and Hebrew right to left.
-
-## Verify the download
-
-Each release's notes give the SHA-256 hash of the installer. To compare:
+Each release's notes provide the SHA-256 hash of the installer:
 
 ```powershell
 Get-FileHash .\LucentObsidian_*_x64-setup.exe -Algorithm SHA256
 ```
 
-## Build from source
+## Build from Source
 
-Requirements: Windows 10 or 11 x64, Rust stable (MSVC), NSIS 3 for the installer.
+Requirements: Windows 10 or 11 x64, Rust stable (MSVC), and NSIS 3 for the installer.
 
 ```powershell
 cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index
@@ -98,31 +91,31 @@ cargo run --release -p lucent-app
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
 
-The build goes to `C:\BuildCache\lucent-optimized` (see `.cargo/config.toml`).
+Build output goes to `C:\BuildCache\lucent-optimized` (see `.cargo/config.toml`).
 
-## Antivirus transparency
+## Antivirus Transparency
 
-An unsigned installer is sometimes flagged by one or two antivirus heuristics. These are the sensitive system APIs the app uses, and why:
+Unsigned Windows installers are occasionally flagged by heuristics. These are the sensitive Win32 APIs the app uses and why:
 
 | API | Why |
 |---|---|
-| DXGI desktop duplication, `WDA_EXCLUDEFROMCAPTURE` | The glass shows what is behind the bar. Frames stay in memory, never saved or sent. |
-| `SetWinEventHook` | Know which window comes to the front, to hide the bar in front of a fullscreen game. |
-| `SetWindowsHookEx` (mouse, keyboard) | The window animation on Minimize, the Windows key and Alt+Tab. Keys are never recorded. |
-| `SendInput` | Paste a clipboard item, media keys, the Windows key. |
-| `AddClipboardFormatListener` | Clipboard history. Copies from password managers are ignored. |
+| DXGI desktop duplication, `WDA_EXCLUDEFROMCAPTURE` | Live glass refracts what is behind the bar. Frames stay in memory and are never saved or sent. |
+| `SetWinEventHook` | Detects foreground changes to hide the bar in front of fullscreen games and apps. |
+| `SetWindowsHookEx` (mouse, keyboard) | Drives the minimize animation, Windows key handling, and Alt+Tab. Keys are never recorded. |
+| `SendInput` | Pastes clipboard items and sends media or Windows keys. |
+| `AddClipboardFormatListener` | Powers clipboard history. Copies marked private by password managers are ignored. |
 
 The app never reads or writes another program's memory and injects no code.
 
-## Contributors
+## Upstream & Credits
 
-Code in Lucent Obsidian came from these people, through pull requests:
+Upstream project links: [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) · [Discord](https://discord.gg/y2U57CQ5CC) · [Ko-fi (Ayoub-Yone)](https://ko-fi.com/ayoubyone)
+
+Code in upstream Lucent Obsidian came from these contributors:
 
 [levox00](https://github.com/levox00) · [Torfiy](https://github.com/Torfiy) · [74benet](https://github.com/74benet) · [xzcrpw](https://github.com/xzcrpw) · [Rutra09](https://github.com/Rutra09) · [gomeslxy](https://github.com/gomeslxy) · [QJChen-CN](https://github.com/QJChen-CN) · [enwying](https://github.com/enwying)
 
-## Thanks
-
-To everyone who reported bugs and tested fixes on GitHub:
+Thanks to everyone who reported bugs and tested fixes upstream:
 
 [antocaffa](https://github.com/antocaffa) · [Danat3](https://github.com/Danat3) · [danielc1304](https://github.com/danielc1304) · [DejaVuDarren](https://github.com/DejaVuDarren) · [dxrksin](https://github.com/dxrksin) · [F1nty-tech](https://github.com/F1nty-tech) · [gethetheh](https://github.com/gethetheh) · [IMMENSE-BUILDER](https://github.com/IMMENSE-BUILDER) · [Itsdawid14](https://github.com/Itsdawid14) · [knmaomao](https://github.com/knmaomao) · [Mete682](https://github.com/Mete682) · [mitoisgrowing](https://github.com/mitoisgrowing) · [ppholl](https://github.com/ppholl) · [SifouByte](https://github.com/SifouByte) · [tideter](https://github.com/tideter) · [TotallyNotSeif](https://github.com/TotallyNotSeif) · [worldwide22](https://github.com/worldwide22) · [xoteqh](https://github.com/xoteqh) · [zoyadzaka](https://github.com/zoyadzaka)
 
