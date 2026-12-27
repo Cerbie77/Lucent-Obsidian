@@ -4012,6 +4012,7 @@ impl App {
     /// New settings from Settings (`save`: written shortly, a slider drag is one write) or from a widget (saved
     /// already): every dock, panel and service follows at once, nothing restarts.
     fn apply_settings(&mut self, event_loop: &ActiveEventLoop, mut new: Settings, mut save: bool) {
+        apps_enum::set_separate_browser_profiles(new.separate_browser_profiles);
         if autostart::selected(&new) != autostart::selected(&self.settings) {
             // Serialize user changes with the initial path refresh, including a possible fallback.
             self.finish_login_sync(event_loop);
@@ -6067,6 +6068,7 @@ fn main() {
         }
     };
     lucent_core::win32::desktop_icons::set_double_click_enabled(settings.desktop_double_click_icons);
+    apps_enum::set_separate_browser_profiles(settings.separate_browser_profiles);
     if let Some(theme) = &options.theme {
         settings.theme = theme.clone();
     }

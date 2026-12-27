@@ -26,6 +26,9 @@ jobs:
         with: { cache-directories: C:/BuildCache/lucent-optimized, cache-on-failure: true }
       # Windows Server lists no Control Panel in its AppsFolder.
       - run: cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index
+      - name: Clippy (informational)
+        continue-on-error: true
+        run: cargo clippy --workspace --exclude glyphon --all-targets
       - name: NSIS
         run: |
           if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }

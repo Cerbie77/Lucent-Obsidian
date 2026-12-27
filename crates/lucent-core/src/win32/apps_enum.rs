@@ -569,6 +569,19 @@ pub fn window_aumid(hwnd: HWND) -> Option<String> {
     }
 }
 
+static SEPARATE_PROFILES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Opt-in toggle for splitting Chromium profiles (`*.UserData.Profile*`, `*.Profile*`) into separate taskbar entries.
+pub fn set_separate_browser_profiles(on: bool) {
+    SEPARATE_PROFILES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// True for Chromium profile AUMIDs such as `MSEdge.UserData.Profile1` or `Chrome.Profile2`.
+pub fn is_browser_profile_id(id: &str) -> bool {
+    let lower = id.to_ascii_lowercase();
+    lower.contains(".userdata.profile") || lower.contains(".profile")
+}
+
 /// A window's own app identity when it is not its process's: a web app (PWA) drawn by a browser process, as
 /// `<Browser>._crx_<id>` (installed from the browser) or the `Package!App` of one installed from the Store. Windows'
 /// taskbar shows those as apps of their own; a browser's ordinary windows (`Chrome`, `MSEdge…`) carry neither marker.
@@ -576,6 +589,17 @@ pub fn own_app_id(window: Option<String>, process: Option<&str>) -> Option<Strin
     let id = window?;
     let app = id.contains("_crx_") || id.contains('!');
     (app && !process.is_some_and(|p| p.eq_ignore_ascii_case(&id))).then_some(id)
+}
+
+fn window_app_id(window: Option<String>, process: Option<&str>, separate_profiles: bool) -> Option<String> {
+    if separate_profiles {
+        if let Some(ref id) = window {
+            if is_browser_profile_id(id) && !process.is_some_and(|p| p.eq_ignore_ascii_case(id)) {
+                return window;
+            }
+        }
+    }
+    own_app_id(window, process)
 }
 
 unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
@@ -602,7 +626,7 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
         }
     }
     let aumid = process_aumid(pid);
-    let app_id = own_app_id(window_aumid(hwnd), aumid.as_deref());
+    let app_id = window_app_id(window_aumid(hwnd), aumid.as_deref(), SEPARATE_PROFILES.load(std::sync::atomic::Ordering::Relaxed));
     let script = is_python(&exe).then(|| script_of(&exe, &process_command_line(pid)?)).flatten();
     out.push(RawWindow { hwnd, title: window_title(hwnd), exe, aumid, app_id, script });
     BOOL(1)
@@ -2354,6 +2378,11 @@ mod aumid_tests {
         // A browser's own windows carry no marker: they stay with the browser.
         assert_eq!(own_app_id(Some("Chrome".into()), None), None);
         assert_eq!(own_app_id(Some("MSEdge.UserData.Profile1".into()), None), None);
+        assert!(super::is_browser_profile_id("MSEdge.UserData.Profile1"));
+        assert!(super::is_browser_profile_id("Chrome.Profile2"));
+        assert!(!super::is_browser_profile_id("Chrome"));
+        assert_eq!(super::window_app_id(Some("MSEdge.UserData.Profile1".into()), None, true).as_deref(), Some("MSEdge.UserData.Profile1"));
+        assert_eq!(super::window_app_id(Some("MSEdge.UserData.Profile1".into()), None, false), None);
         assert_eq!(own_app_id(None, None), None);
         // Web apps installed from the browser or from the Store.
         assert_eq!(own_app_id(Some("Chrome._crx_abcdef".into()), None).as_deref(), Some("Chrome._crx_abcdef"));

@@ -2,13 +2,16 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.30+fixes] - 2026-12-27 (`b55180e`, `1004dc3`)
+## [3.0.30+fixes] - 2026-12-27 (`b55180e`, `1004dc3`, `570a0fe`)
 
 ### Features
 - **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.
 - **Spacer widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)**: Added a `spacer` widget (`1x1`, `2x1`, `3x1`) under Utilities to push icon and widget groups apart on the bar (`CATALOG` count `68` -> `70`).
 - **Scheduled shutdown & restart timers with live countdown (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/main.rs`)** *(extends upstream #289)*: Added `PowerAction::ShutdownIn(u32)` (`shutdown.exe /s /t <secs>`), `PowerAction::RestartIn(u32)` (`shutdown.exe /r /t <secs>`), and `PowerAction::CancelShutdown` (`shutdown.exe /a`), tracked active timer deadlines via `power::scheduled()`, emitted 5-minute and 1-minute toast warnings via `power::poll_warning()`, and exposed **Shut down / Restart in 15 min, 30 min, or 1 hr** plus **Cancel timer** with a live remaining countdown in the Power menu (with unit tests).
 - **Bluetooth battery percentage (`crates/lucent-app/src/widgets/system.rs`)** *(upstream #302)*: Displayed color-coded battery percentages (reusing `devices::ring_color`) for connected Bluetooth devices in `radio_list()` when Windows reports a level.
+- **Wi-Fi signal percentage (`crates/lucent-app/src/widgets/system.rs`)**: Displayed color-coded signal quality percentages for available Wi-Fi networks in `radio_list()`.
+- **Opt-in browser profile separation (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-core/src/win32/apps_enum.rs`, `crates/lucent-app/src/settings.rs`, `crates/lucent-app/src/main.rs`)** *(upstream #286)*: Added `separate_browser_profiles` (default `false`, preserving existing pin-matching behavior) with a **Separate browser profiles** toggle in Settings to split Chromium profile AUMIDs (e.g. `Chrome.Profile2`, `MSEdge.UserData.Profile1`) into distinct taskbar entries.
+- **Diagnostics Markdown summary (`crates/lucent-core/src/diagnostics.rs`)**: Added `markdown_summary()` producing a sanitized Markdown snapshot (version, uptime, GPU, monitor count, recent errors) ready to paste into bug reports (with unit tests).
 - **Calendar Join meeting button (`crates/lucent-app/src/widgets/calendar.rs`)**: Added `is_meeting_url()` detecting Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, and GoToMeeting links and rendered a one-click **Join** pill button on matching agenda rows (with unit tests).
 - **Clipboard URL quick-open & live search (`crates/lucent-app/src/widgets/clipboard.rs`)**: Added `web_url()` detection for single-line `http://` / `https://` clipboard entries with a hover **Open** button (`glyph::OPEN`), plus a live search box inside the Clipboard flyout (Escape clears the query first, then closes the flyout).
 - **Free Storage per-drive picker (`crates/lucent-app/src/widgets/system.rs`)**: Added a `drive` widget option letting users pick any detected fixed drive (`System`, `C:`, `D:`, ...) from `telemetry::details` while showing the drive letter on the tile and highlighting low space (`< 10%` free) in red.
@@ -51,3 +54,4 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 ### Build Hygiene
 - **Release script (`scripts/build-release.ps1`)**: Preferred a globally installed `tauri` CLI when `-Sign` is passed, falling back to `npx --no-install tauri signer sign`.
 - **Automated GitHub Release workflow (`.github/workflows/release.yml`)**: Builds, tests, computes SHA-256 notes, and publishes the NSIS installer automatically on `v*` tag pushes or manual dispatch.
+- **Informational Clippy check (`.github/workflows/build.yml`)**: Runs `cargo clippy --workspace --exclude glyphon --all-targets` (`continue-on-error: true`) in CI to surface lints without blocking builds.

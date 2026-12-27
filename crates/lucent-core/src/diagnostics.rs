@@ -272,6 +272,29 @@ pub fn write(path: &std::path::Path, text: &str) -> Result<(), String> {
     std::fs::write(path, sanitize(text, profile.as_deref(), user.as_deref())).map_err(|e| e.to_string())
 }
 
+/// Formats a compact, sanitized Markdown diagnostics summary ready to paste into a bug report.
+pub fn markdown_summary(version: &str, gpu: &str) -> String {
+    let profile = std::env::var("USERPROFILE").ok();
+    let user = std::env::var("USERNAME").ok();
+    let mons = monitors();
+    let errs = errors();
+    let mut out = format!(
+        "### Diagnostics\n- **Version:** `{version}`\n- **Uptime:** {}s\n- **GPU:** `{}`\n- **Monitors:** {}\n",
+        uptime_secs(),
+        gpu.trim(),
+        mons.len(),
+    );
+    if !errs.is_empty() {
+        out.push_str("\n#### Recent errors\n");
+        for e in errs.iter().rev().take(5) {
+            let src = e.get("source").and_then(Value::as_str).unwrap_or("app");
+            let msg = e.get("message").and_then(Value::as_str).unwrap_or("");
+            out.push_str(&format!("- `{src}`: {msg}\n"));
+        }
+    }
+    sanitize(&out, profile.as_deref(), user.as_deref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +308,14 @@ mod tests {
         assert_eq!(sanitize("signed in as ayoub", profile, user), "signed in as <user>");
         // Too short to mask without wrecking ordinary words.
         assert_eq!(sanitize("a bc", None, Some("bc")), "a bc");
+    }
+
+    #[test]
+    fn markdown_summary_includes_version_and_gpu() {
+        let md = markdown_summary("3.0.30", "RTX 5070");
+        assert!(md.contains("3.0.30"));
+        assert!(md.contains("RTX 5070"));
+        assert!(md.contains("### Diagnostics"));
     }
 
     #[test]

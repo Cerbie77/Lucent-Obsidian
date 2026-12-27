@@ -361,6 +361,8 @@ pub struct Settings {
     pub gpu_preference: String,
     /// « Mode jeu » hides only the bar of the game's own screen, not every bar.
     pub keep_other_screens: bool,
+    /// Group Chromium browser profiles (e.g. `Chrome.UserData.Profile1`, `MSEdge.UserData.Profile1`) as separate bar icons.
+    pub separate_browser_profiles: bool,
     /// Widgets on the bar cannot be dragged, resized, pulled off or removed.
     pub lock_widgets: bool,
     /// The bar's ends, inner rim and Start button cannot be dragged to resize it (Settings still can).
@@ -632,6 +634,7 @@ impl Default for Settings {
             desktop_only: false,
             gpu_preference: "auto".into(),
             keep_other_screens: false,
+            separate_browser_profiles: false,
             lock_widgets: false,
             lock_bar_size: false,
             font: "Inter".into(),

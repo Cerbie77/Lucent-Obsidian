@@ -1071,6 +1071,16 @@ pub(super) fn radio_list(ui: &mut Ui, r: [f32; 4], start: f32, i: usize, on: Opt
                         let (b, go) = ui.pill_button(end, ry + 17.0, cx.t("net.disconnect"), 11.0, !cx.rtl);
                         tw -= b[2] + 8.0;
                         leave = go;
+                    } else if i == 0 {
+                        if let Some(sig) = num(it, "signal") {
+                            let pct = sig.clamp(0.0, 100.0);
+                            let label = format!("{}%", pct.round());
+                            let cw = 36.0;
+                            let bx = if cx.rtl { inner[0] } else { inner[0] + inner[2] - cw };
+                            let color = super::devices::ring_color(pct, false);
+                            ui.label_ltr(&label, TX, 500, bx, cw, ry + 17.0, if cx.rtl { Align::Start } else { Align::End }, color);
+                            tw -= cw + 6.0;
+                        }
                     } else if i == 1 && connected {
                         if let Some(pct) = num(it, "battery") {
                             let pct = pct.clamp(0.0, 100.0);

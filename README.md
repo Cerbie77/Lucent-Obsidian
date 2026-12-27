@@ -15,29 +15,32 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## What It Does
 
-- **Apps & taskbar replacement:** Pinned and running apps, window previews, jump lists, per-app volume scrolling, drag-and-drop pinning (`.lnk`, `.url`, `.exe`, folders), drag-to-pin tray icons from Hidden Icons, and multi-monitor bars on any screen edge (top, bottom, left, or right) with configurable edge offset.
+- **Apps & taskbar replacement:** Pinned and running apps, optional separate Chromium browser profiles, window previews, jump lists, per-app volume scrolling, drag-and-drop pinning (`.lnk`, `.url`, `.exe`, folders), drag-to-pin tray icons from Hidden Icons, and multi-monitor bars on any screen edge (top, bottom, left, or right) with configurable edge offset.
 - **Music & Lucent Stage:** Live cover-art colors and music wave on the bar, detachable floating mini player with synced lyrics, and **Lucent Stage** (full-screen or behind-desktop-icons wallpaper mode) with music video playback, timed lyrics, a movable/stretchable glass clock, and queue list.
-- **70 built-in widgets:** Search, Calendar (with one-click **Join** buttons for online meetings), Day Timeline, Clock & World Clocks, Weather, Prayer Times, Todos, Quick Notes, Pomodoro (with auto Do Not Disturb during focus rounds), Stopwatch, Clipboard History (with hover URL quick-open), File Shelf, App Folders, **Divider** and **Spacer** layout widgets, Virtual Desktops, Gaming Hub, Trending, System stats (CPU, RAM, GPU, temperature, network, storage), Volume, Microphone, Brightness, Wi-Fi, Bluetooth & Device Batteries, Notifications, AI Chat, AI Usage, Revenue/Social/Developer tiles, and more.
-- **Power & quick controls:** Start menu with custom tiles, quick switches (Wi-Fi, Bluetooth, Hotspot, Do Not Disturb, Eco mode, Clear mode), and a Power menu with Lock, Sleep, Restart, Shut down, **scheduled shutdown/restart timers (15 min, 30 min, 1 hr)**, and live countdown cancellation.
+- **70 built-in widgets:** Search, Calendar (with one-click **Join** buttons for online meetings), Day Timeline, Clock & World Clocks, Weather, Prayer Times, Todos, Quick Notes, Pomodoro (with auto Do Not Disturb during focus rounds), Stopwatch, Clipboard History (plain-text entries, live search filter, hover URL quick-open), File Shelf, App Folders, **Divider** and **Spacer** layout widgets, Virtual Desktops, Gaming Hub, Trending, System stats (CPU, RAM, GPU, temperature, network, per-drive Free Storage with low-space warnings), Volume, Microphone, Brightness, Wi-Fi (with signal percentages), Bluetooth & Device Batteries (with connected battery percentages), Notifications, AI Chat, AI Usage, Revenue/Social/Developer tiles, and more.
+- **Power & quick controls:** Start menu with custom tiles, quick switches (Wi-Fi, Bluetooth, Hotspot, Do Not Disturb, Eco mode, Clear mode), and a Power menu with Lock, Sleep, Restart, Shut down, **scheduled shutdown/restart timers (15 min, 30 min, 1 hr)**, 5-minute and 1-minute toast warnings, and live countdown cancellation.
 - **Customization:** Thirteen glass, stone, and solid themes, custom bar colors or gradients, six icon styles, custom image/GIF Start button and app icons, adaptive contrast over bright backdrops, and right-to-left layout support across 17 languages.
-- **Games & efficiency:** Hides behind fullscreen apps and games, trims memory while gaming, supports Eco mode, and skips GPU work when the desktop is idle.
+- **Games & efficiency:** Hides behind fullscreen apps and games (keeping secondary monitors visible when enabled), trims memory while gaming, supports Eco mode, and skips GPU work when the desktop is idle.
 - **Dictation (optional, off by default):** Global hotkey voice-to-text using your own local (e.g., Ollama/Whisper) or configured transcription endpoint.
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## Improvements & Fixes in This Fork (`v3.0.30+fixes`)
+## All Improvements & Fixes in This Fork (`v3.0.30+fixes`)
 
-Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details and commits [`b55180e`](https://github.com/Cerbie77/Lucent-Obsidian/commit/b55180e) and [`1004dc3`](https://github.com/Cerbie77/Lucent-Obsidian/commit/1004dc3).
+Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
 ### New Features
 - **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities**; vertical on top/bottom bars, horizontal on side bars.
-- **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart.
+- **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart (`CATALOG` count `68` -> `70`).
 - **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`), **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown, and toast warnings at 5 min and 1 min remaining.
 - **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list display color-coded battery percentages when Windows reports a level.
+- **Wi-Fi signal percentage**: available Wi-Fi networks in the Wi-Fi list display color-coded signal percentages.
+- **Opt-in separate browser profiles** *(upstream #286)*: new **Separate browser profiles** setting (off by default to preserve existing pins) splits Chromium profile AUMIDs (e.g. `Chrome.Profile2`, `MSEdge.UserData.Profile1`) into distinct taskbar icons.
 - **Calendar Join meeting button**: agenda rows containing Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, or GoToMeeting links show a one-click **Join** pill button.
-- **Clipboard URL quick-open & search**: single-line `http://` and `https://` entries show a hover **Open** button, and the flyout includes a live search filter.
-- **Free Storage per-drive picker**: choose any fixed drive (`System`, `C:`, `D:`, ...) in widget options with low-space highlighting.
+- **Clipboard URL quick-open & live search**: single-line `http://` and `https://` entries show a hover **Open** button, and the flyout includes a live search filter (`Escape` clears first, then closes).
+- **Free Storage per-drive picker**: choose any detected fixed drive (`System`, `C:`, `D:`, ...) in widget options, with low-space (`< 10%`) warning highlighting.
 - **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
+- **Diagnostics Markdown summary**: adds `diagnostics::markdown_summary()` producing a sanitized Markdown snapshot (version, uptime, GPU, monitor count, recent errors) ready to paste into bug reports.
 
 ### Performance
 - **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches with `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.
@@ -59,7 +62,11 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **SQLite startup recovery**: switches to faster `PRAGMA quick_check`, avoids rebuilding on transient lock errors (`SQLITE_BUSY`), and cleans stale `.db.rebuild-wal` / `-shm` files.
 - **Site icon SSRF & race protection**: blocks `localhost`, loopback, private, link-local, unspecified, and IPv4-mapped IPv6 targets (including redirects), and uses unique per-fetch `.part` temp files.
 - **API poller bounds**: adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
-- **Release script & CI release workflow**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`, and adds `.github/workflows/release.yml` to publish installers + SHA-256 notes automatically on `v*` tags.
+
+### CI & Build Hygiene
+- **Automated GitHub Release workflow (`.github/workflows/release.yml`)**: builds, tests, computes SHA-256 notes, and publishes the NSIS installer automatically on `v*` tags or manual dispatch.
+- **Informational Clippy check (`.github/workflows/build.yml`)**: runs `cargo clippy --workspace --exclude glyphon --all-targets` (`continue-on-error: true`) without blocking builds.
+- **Release script portability (`scripts/build-release.ps1`)**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`.
 
 ## Good to Know
 
