@@ -55,10 +55,10 @@ const FLASH: Duration = Duration::from_millis(1400);
 /// City / mosque search starts this long after the last key.
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
-pub const SUPPORT_URL: &str = "https://ko-fi.com/ayoubyone";
-pub const ISSUES_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/issues/new";
+pub const SUPPORT_URL: &str = "https://buymeacoffee.com/cerbie77";
+pub const ISSUES_URL: &str = "https://github.com/Cerbie77/Lucent-Obsidian/issues/new";
 pub const DISCORD_URL: &str = "https://discord.gg/y2U57CQ5CC";
-pub const GITHUB_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian";
+pub const GITHUB_URL: &str = "https://github.com/Cerbie77/Lucent-Obsidian";
 /// Discord's own app icon (its installer's app.ico), an icon key like the tab icons.
 pub const DISCORD_ICON: &str = "settings:discord";
 const CREDITS_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/blob/main/CREDITS.md";
@@ -1896,10 +1896,10 @@ fn build() -> Table {
     b.row(Label::None, None, Ctl::Custom(Custom::Diagnostics));
     b.sec(Raw("Lucent Obsidian"), None);
     b.row(K("report.title"), Some("report.rowHint"), Ctl::Actions(&[(K("report.open"), Cmd::Url(ISSUES_URL))]));
-    b.row(K("settings.supportLabel"), Some("settings.supportHint"), Ctl::Actions(&[(Raw("Ko-fi"), Cmd::Url(SUPPORT_URL))]));
+    b.row(K("settings.supportLabel"), Some("settings.supportHint"), Ctl::Actions(&[(Raw("Buy Me a Coffee"), Cmd::Url(SUPPORT_URL))]));
     // The server holds every wallpaper seen in the Lucent video.
     b.row(Label::Discord, None, Ctl::Actions(&[(Raw("discord.gg/y2U57CQ5CC"), Cmd::Url(DISCORD_URL))]));
-    b.row(Raw("GitHub"), None, Ctl::Actions(&[(Raw("github.com/Ayoub-Yone/Lucent-Obsidian"), Cmd::Url(GITHUB_URL))]));
+    b.row(Raw("GitHub"), None, Ctl::Actions(&[(Raw("github.com/Cerbie77/Lucent-Obsidian"), Cmd::Url(GITHUB_URL))]));
     b.row(K("settings.thanks"), None, Ctl::Info(|_| BUG_REPORTERS.join(" · "), Some((K("report.open"), Cmd::Url(THANKS_URL)))));
     b.row(Native(Text::Credits), None, Ctl::Info(|_| "Orchard Core · BSD 3-Clause".into(), Some((K("report.open"), Cmd::Url(CREDITS_URL)))));
     b.t
