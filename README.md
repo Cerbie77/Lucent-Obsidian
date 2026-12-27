@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.31`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
+- **This fork (`v3.0.32`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -25,7 +25,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## All Improvements & Fixes in This Fork (`v3.0.31`)
+## All Improvements & Fixes in This Fork (`v3.0.32`)
 
 Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
@@ -76,6 +76,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 ## Good to Know
 
 - **Requirements:** Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds fall back to a frosted surface.
+- **Hiding the Windows taskbar:** Lucent Obsidian replaces the Windows taskbar when **Windows taskbar** is set to **Completely hidden** (marked **Recommended** in the first-run guide). You can also switch it instantly by right-clicking the bar (**Hide / Show Windows taskbar**) or under **Settings > General > Windows taskbar**.
 - **Emergency restore:** Press **Ctrl + Alt + Shift + R** at any time to bring back the Windows taskbar.
 - **In-app updates:** The updater points to this fork (`Cerbie77/Lucent-Obsidian/releases/latest/download/latest.json`) so updates will never overwrite your fork with upstream. Fork releases sign automatically and publish `latest.json` when you set the `TAURI_SIGNING_PRIVATE_KEY` secret and `LUCENT_UPDATE_PUBKEY` repository variable. Downloads are verified over HTTPS against a SHA-256 hash and a minisign signature.
 - **Local data & privacy:** No telemetry. Settings, pins, and widget data stay in `%APPDATA%\lucent-obsidian`. Taskbar state, appbars, and `exit.log` share `%APPDATA%\lucent` so Lucent and Lucent Obsidian stay aligned on the original Windows taskbar.

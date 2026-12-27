@@ -1289,10 +1289,9 @@ fn build() -> Table {
     .show = |s| s.macos_window_animation;
 
     b.sec(K("settings.taskbar"), Some("settings.taskbarDesc"));
-    b.row(K("settings.appPreviewControls"), Some("settings.appPreviewControlsHint"), toggle!(app_preview_controls));
     b.row(
         K("settings.nativeTaskbar"),
-        None,
+        Some("settings.taskbar.hintHidden"),
         seg(&["completely_hidden", "auto_hide", "native"], |s| s.taskbar_mode.clone(), |s, v| s.taskbar_mode = v.into(), |l, v| {
             tr(
                 l,
@@ -1305,6 +1304,7 @@ fn build() -> Table {
             .into()
         }),
     );
+    b.row(K("settings.appPreviewControls"), Some("settings.appPreviewControlsHint"), toggle!(app_preview_controls));
 
     b.sec(K("settings.group.general"), None);
     b.row(K("settings.language"), Some("settings.languageHint"), seg(&LANG_CODES, |s| Lang::parse(&s.language).code().into(), |s, v| s.language = v.into(), |_, v| lang_name(v).into()));

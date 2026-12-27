@@ -377,19 +377,34 @@ fn switch_row(ui: &mut Ui, x: f32, y: f32, w: f32, label: &str, hint: &str, on: 
 
 fn dock(ui: &mut Ui, r: [f32; 4], s: &mut Settings, lang: Lang) {
     let t = ui.t().clone();
-    ui.label(tr(lang, "settings.taskbar"), 12.0, 600, ui.at(r, 0.0, r[2]), r[2], r[1] + 6.0, Align::Start, t.muted);
+    ui.label(tr(lang, "settings.taskbar"), 13.0, 600, ui.at(r, 0.0, r[2]), r[2], r[1] + 6.0, Align::Start, t.text);
+    ui.label(
+        lucent_core::i18n::bi(lang, "Masquez la barre Windows pour que Lucent la remplace (Ctrl + Alt + Shift + R pour la restaurer).", "Hide the Windows taskbar so Lucent replaces it (press Ctrl + Alt + Shift + R anytime to restore)."),
+        11.0,
+        400,
+        ui.at(r, 0.0, r[2]),
+        r[2],
+        r[1] + 22.0,
+        Align::Start,
+        t.muted,
+    );
     let gap = 10.0;
     let w = (r[2] - 2.0 * gap) / 3.0;
-    let y = r[1] + 18.0;
+    let y = r[1] + 38.0;
     // Two hint lines: one cut « Se replie hors de l'écran jusqu'au survo… ».
-    let th = 72.0;
+    let th = 74.0;
     for (n, (mode, name, hint)) in TASKBAR.iter().enumerate() {
         let b = [ui.at(r, n as f32 * (w + gap), w), y, w, th];
         if choice(ui, b, s.taskbar_mode == *mode) {
             s.taskbar_mode = (*mode).into();
         }
         let x = ui.at(b, 14.0, w - 28.0);
-        ui.label(tr(lang, name), 13.0, 600, x, w - 28.0, y + 20.0, Align::Start, t.text);
+        let tw = if *mode == "completely_hidden" { w - 102.0 } else { w - 28.0 };
+        ui.label(tr(lang, name), 13.0, 600, x, tw, y + 20.0, Align::Start, t.text);
+        if *mode == "completely_hidden" {
+            let badge = lucent_core::i18n::bi(lang, "Conseillé", "Recommended");
+            ui.label(badge, 10.0, 600, ui.at(b, w - 88.0, 74.0), 74.0, y + 20.0, Align::End, t.accent);
+        }
         for (k, line) in wrapped(ui, tr(lang, hint), 11.0, w - 28.0, 2).iter().enumerate() {
             ui.label(line, 11.0, 400, x, w - 28.0, y + 40.0 + 14.0 * k as f32, Align::Start, t.muted);
         }

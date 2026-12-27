@@ -24,6 +24,7 @@ pub enum Action {
     /// The widget picker.
     AddWidgets,
     Settings,
+    ToggleTaskbar,
     Quit,
     /// « Retirer <widget> » (Lucent's widget menu): the widget melts out of the bar.
     RemoveWidget,
@@ -204,6 +205,7 @@ impl Action {
             Action::Unpin | Action::UnpinStart => "pin-off",
             Action::AddWidgets => "layout-grid",
             Action::Settings => "settings",
+            Action::ToggleTaskbar => "monitor",
             Action::Quit => "power",
             Action::RemoveWidget => "trash-2",
             Action::LockWidgets => "lock",

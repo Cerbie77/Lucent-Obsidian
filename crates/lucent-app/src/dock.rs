@@ -3818,6 +3818,15 @@ impl Dock {
                 entries.splice(i..i, menu::position_entries(self.lang, &self.settings.position));
                 entries[i + 4].separator_before = true;
             }
+            if let Some(q) = entries.iter().position(|x| x.action == menu::Action::Quit) {
+                let hidden = self.settings.taskbar_mode == "completely_hidden";
+                let label = if hidden {
+                    i18n::bi(self.lang, "Afficher la barre des tâches Windows", "Show Windows taskbar")
+                } else {
+                    i18n::bi(self.lang, "Masquer la barre des tâches Windows", "Hide Windows taskbar")
+                };
+                entries.insert(q, menu::Entry { action: menu::Action::ToggleTaskbar, label: label.into(), icon: ' ', enabled: true, separator_before: false });
+            }
         }
         let style = TextStyle { size: MENU_FONT * s, weight: 400, icons: false };
         let label_w = entries.iter().map(|e| m.measure(&e.label, style)[0] / s).fold(0.0, f32::max);
@@ -4088,6 +4097,10 @@ impl Dock {
             (Action::AppIcon, Some(a)) => Some(Command::PickAppIcon(a.id.clone())),
             (Action::AppIconReset, Some(a)) => Some(Command::ResetAppIcon(a.id.clone())),
             (Action::Settings, _) => Some(Command::Settings),
+            (Action::ToggleTaskbar, _) => {
+                self.settings.taskbar_mode = if self.settings.taskbar_mode == "completely_hidden" { "native".into() } else { "completely_hidden".into() };
+                Some(Command::Apply(NewSettings(Box::new(self.settings.clone()))))
+            }
             (Action::AddWidgets, _) => Some(Command::AddWidgets),
             (Action::Quit, _) => Some(Command::Quit),
             (Action::Undo, _) => Some(Command::Undo),
