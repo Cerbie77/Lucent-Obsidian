@@ -2,7 +2,7 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.30+fixes] - 2026-12-27 (`b55180e`, `1004dc3`, `570a0fe`, `5219616`)
+## [3.0.31] - 2026-12-27 (`b55180e`, `1004dc3`, `570a0fe`, `5219616`, `f9d17b5`, `dcabbef`, `fa07a25`)
 
 ### Features
 - **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.

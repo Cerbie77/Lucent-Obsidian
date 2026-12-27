@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.30+fixes`):** grab the installer artifact from **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** (or **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** when published).
+- **This fork (`v3.0.31`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -25,7 +25,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## All Improvements & Fixes in This Fork (`v3.0.30+fixes`)
+## All Improvements & Fixes in This Fork (`v3.0.31`)
 
 Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
@@ -68,20 +68,23 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 ### CI & Build Hygiene
 - **Automated GitHub Release workflow (`.github/workflows/release.yml`)**: builds, tests, computes SHA-256 notes, and publishes the NSIS installer automatically on `v*` tags or manual dispatch.
 - **Informational Clippy check (`.github/workflows/build.yml`)**: runs `cargo clippy --workspace --exclude glyphon --all-targets` (`continue-on-error: true`) without blocking builds.
-- **Release script portability (`scripts/build-release.ps1`)**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`.
+- **Release script portability (`scripts/build-release.ps1`)**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --yes @tauri-apps/cli`, and accepts `-Repo` (default `Cerbie77/Lucent-Obsidian`).
 
 ## Good to Know
 
 - **Requirements:** Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds fall back to a frosted surface.
 - **Emergency restore:** Press **Ctrl + Alt + Shift + R** at any time to bring back the Windows taskbar.
 - **In-app updates:** The updater points to this fork (`Cerbie77/Lucent-Obsidian/releases/latest/download/latest.json`) so updates will never overwrite your fork with upstream. Fork releases sign automatically and publish `latest.json` when you set the `TAURI_SIGNING_PRIVATE_KEY` secret and `LUCENT_UPDATE_PUBKEY` repository variable. Downloads are verified over HTTPS against a SHA-256 hash and a minisign signature.
-- **Local data & privacy:** No telemetry. Settings, pins, and widget data stay in `%APPDATA%\lucent-obsidian`.
+- **Local data & privacy:** No telemetry. Settings, pins, and widget data stay in `%APPDATA%\lucent-obsidian`. Taskbar state, appbars, and `exit.log` share `%APPDATA%\lucent` so Lucent and Lucent Obsidian stay aligned on the original Windows taskbar.
 - **Network usage (feature-scoped):**
   - **Website Start tiles** fetch icons directly from the site itself (public HTTP/HTTPS targets only, never a third-party favicon service) and cache a copy locally.
   - **Lyrics** (off by default) send artist, title, album, and track length to free lyrics services ([LRCLIB](https://lrclib.net), LyricsPlus, Unison, then Binimum, lrcmux, Kugou, and NetEase when needed).
   - **Lucent Stage** goes online only while open (wallpaper mode is off by default). It queries YouTube for the video, lyrics services, Deezer's public catalogue, Google Fonts, and [SponsorBlock](https://sponsor.ajay.app) (hash prefix only). Upcoming queue data is read from local Deezer/Kernl/Liner state or Spotify/YouTube Music when playing.
   - **Dictation** (off by default) opens the microphone only while recording and sends audio only to the endpoint you configure.
   - **Trending** queries Google Trends for your country only while the widget is on a bar.
+  - **Currency rates** query [Frankfurter](https://api.frankfurter.dev) only when exchange rates are used.
+  - **AI Chat & AI Usage** connect only to the providers or accounts you configure (DeepSeek, Gemini, OpenRouter, MiniMax, Claude/Codex/Gemini CLI/Antigravity, or a local AI server).
+  - **API widgets & Calendar feeds** query only the URLs or `.ics` feeds you configure.
 - **Languages:** 17 languages supported, with right-to-left layout for Arabic, Persian, and Hebrew.
 
 ## Verify the Download
