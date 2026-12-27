@@ -32,10 +32,11 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 ### New Features
 - **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities**; vertical on top/bottom bars, horizontal on side bars.
 - **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart.
-- **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`) and **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown.
+- **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`), **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown, and toast warnings at 5 min and 1 min remaining.
 - **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list display color-coded battery percentages when Windows reports a level.
 - **Calendar Join meeting button**: agenda rows containing Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, or GoToMeeting links show a one-click **Join** pill button.
-- **Clipboard URL quick-open**: single-line `http://` and `https://` entries show a hover **Open** button to launch the link directly.
+- **Clipboard URL quick-open & search**: single-line `http://` and `https://` entries show a hover **Open** button, and the flyout includes a live search filter.
+- **Free Storage per-drive picker**: choose any fixed drive (`System`, `C:`, `D:`, ...) in widget options with low-space highlighting.
 - **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
 
 ### Performance
@@ -43,6 +44,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Faster glass composite shader** *(ref upstream #291)*: `glass.wgsl` skips `dropletPx` math (`tanh` + two `exp`) when idle and skips interior RGB prism and `clearTex` fetches when unneeded.
 - **Shared HTTP clients**: cached `once_cell::sync::Lazy<reqwest::Client>` instances replace per-request TLS/pool setup across providers.
 - **Reused Stage action worker**: fast Stage commands (play/pause, seek, volume drags) share one worker thread instead of spawning a new OS thread per event.
+- **Lossless PNG asset optimization**: recompressed 42 embedded PNGs losslessly (pixel-identical RGBA verified), saving 88 KB.
 
 ### Bug Fixes
 - **Left/right edge offset** *(upstream #303)*: `bar_rect()` now respects edge distance offset and padding on left and right bars.
@@ -57,7 +59,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **SQLite startup recovery**: switches to faster `PRAGMA quick_check`, avoids rebuilding on transient lock errors (`SQLITE_BUSY`), and cleans stale `.db.rebuild-wal` / `-shm` files.
 - **Site icon SSRF & race protection**: blocks `localhost`, loopback, private, link-local, unspecified, and IPv4-mapped IPv6 targets (including redirects), and uses unique per-fetch `.part` temp files.
 - **API poller bounds**: adds a 10 s `connect_timeout` and caps `send_json()` response reads at 8 MiB.
-- **Release script portability**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`.
+- **Release script & CI release workflow**: prefers a global `tauri` CLI when `-Sign` is passed before falling back to `npx --no-install`, and adds `.github/workflows/release.yml` to publish installers + SHA-256 notes automatically on `v*` tags.
 
 ## Good to Know
 

@@ -1,0 +1,49 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { cache-directories: C:/BuildCache/lucent-optimized, cache-on-failure: true }
+      - run: cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index
+      - name: NSIS
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - name: Build installer
+        shell: powershell
+        run: |
+          Remove-Item -Recurse -Force C:/BuildCache/lucent-optimized/dist/bundle -ErrorAction Ignore
+          ./scripts/build-release.ps1 -MakeNsis "C:\Program Files (x86)\NSIS\makensis.exe"
+      - name: Release notes
+        id: meta
+        shell: powershell
+        run: |
+          $shaFile = Get-ChildItem "C:/BuildCache/lucent-optimized/dist/bundle/nsis/*.sha256" | Select-Object -First 1
+          $setup = Get-ChildItem "C:/BuildCache/lucent-optimized/dist/bundle/nsis/*_x64-setup.exe" | Select-Object -First 1
+          $hash = (Get-Content -Raw $shaFile.FullName).Trim()
+          $tag = "${{ github.ref_name }}"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          @"
+          Lucent Obsidian (Cerbie77 Fork) $tag
+
+          - Installer: ``$($setup.Name)``
+          - SHA-256: ``$hash``
+
+          See [CHANGELOG.md](CHANGELOG.md) for details.
+          "@ | Set-Content -Path release-notes.md -Encoding utf8
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Lucent Obsidian ${{ steps.meta.outputs.tag }}
+          body_path: release-notes.md
+          files: C:/BuildCache/lucent-optimized/dist/bundle/nsis/*
+          generate_release_notes: true

@@ -5611,6 +5611,21 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let now = Instant::now();
+        if let Some((is_restart, secs)) = lucent_core::win32::power::poll_warning() {
+            let mins = secs.div_ceil(60);
+            let (title, sub) = if is_restart {
+                (
+                    i18n::bi(self.lang, "Redémarrage programmé", "Scheduled restart").to_string(),
+                    format!("{} {mins} min", i18n::bi(self.lang, "Dans", "In")),
+                )
+            } else {
+                (
+                    i18n::bi(self.lang, "Arrêt programmé", "Scheduled shutdown").to_string(),
+                    format!("{} {mins} min", i18n::bi(self.lang, "Dans", "In")),
+                )
+            };
+            self.toast(event_loop, toast::Toast::new("power-timer", "warning", title, Some(sub)));
+        }
         if self.ambient_cover_due.is_some_and(|due| now >= due) {
             self.ambient_cover_due = None;
             self.ambiance = Default::default();

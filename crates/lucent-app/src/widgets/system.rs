@@ -101,11 +101,17 @@ impl Kind {
             Kind::Temp => num(s, "cpuTempC").map_or_else(dash, |v| format!("{}°C", v.round())),
             Kind::Network => num(s, "netDownBps").map_or_else(dash, |v| format::bps(l, v)),
             Kind::Battery => num(s, "batteryPercent").map_or_else(|| cx.t("metric.plugged").to_string(), |v| format::percent(l, v)),
-            Kind::Storage if cx.opt("show") == Some("used") => match (num(s, "diskFreeGb"), num(s, "diskTotalGb")) {
-                (Some(free), Some(total)) => format::gb(l, ((total - free) * 10.0).round() / 10.0),
-                _ => dash(),
-            },
-            Kind::Storage => num(s, "diskFreeGb").map_or_else(dash, |v| format::gb(l, v)),
+            Kind::Storage => {
+                let (free, total) = storage_space(cx, s);
+                if cx.opt("show") == Some("used") {
+                    match (free, total) {
+                        (Some(f), Some(t)) => format::gb(l, ((t - f) * 10.0).round() / 10.0),
+                        _ => dash(),
+                    }
+                } else {
+                    free.map_or_else(dash, |v| format::gb(l, v))
+                }
+            }
         }
     }
 
@@ -362,6 +368,17 @@ fn ui_col(r: [f32; 4], col: f32, gap: f32, i: usize) -> f32 {
     r[0] + i as f32 * (col + gap)
 }
 
+/// Returns `(free_gb, total_gb)` for the user-selected drive (`drive` option), falling back to the system drive.
+fn storage_space(cx: &Cx, sample: &Value) -> (Option<f64>, Option<f64>) {
+    if let Some(want) = cx.opt("drive").filter(|d| !d.is_empty()) {
+        let drives = list(cx.data.get("details"), "drives");
+        if let Some(d) = drives.iter().find(|d| text(d, "root").eq_ignore_ascii_case(want)) {
+            return (num(d, "freeGb"), num(d, "totalGb"));
+        }
+    }
+    (num(sample, "diskFreeGb"), num(sample, "diskTotalGb"))
+}
+
 struct Metric {
     kind: Kind,
     clear: ClearRam,
@@ -389,17 +406,26 @@ impl DockWidget for Metric {
             ui.glyph(glyph::DRIVE, 16.0, ui.at(r, pad, 16.0) + 8.0, cy, color);
             let x = ui.at(r, pad + 24.0, r[2] - pad * 2.0 - 24.0);
             let w = r[2] - pad * 2.0 - 24.0;
-            ui.label(&self.kind.format(cx, s), font, 600, x, w, cy - crate::widgets::ls(4.0), Align::Start, text_c);
-            let (free, total) = (num(s, "diskFreeGb").unwrap_or(0.0), num(s, "diskTotalGb").unwrap_or(0.0));
+            let (free, total) = storage_space(cx, s);
+            let (free, total) = (free.unwrap_or(0.0), total.unwrap_or(0.0));
             let used = if total > 0.0 { 1.0 - free / total } else { 0.0 };
-            ui.progress([x, cy + font * 0.5 + 2.0, w, 4.0], used as f32, if used > 0.9 { RED } else { color });
+            let bar_color = if used > 0.9 { RED } else { color };
+            if let Some(d) = cx.opt("drive").filter(|d| !d.is_empty()) {
+                ui.label(&format!("{d} {}", self.kind.format(cx, s)), font, 600, x, w, cy - crate::widgets::ls(4.0), Align::Start, text_c);
+            } else {
+                ui.label(&self.kind.format(cx, s), font, 600, x, w, cy - crate::widgets::ls(4.0), Align::Start, text_c);
+            }
+            ui.progress([x, cy + font * 0.5 + 2.0, w, 4.0], used as f32, bar_color);
             return;
         }
         let value = last.map_or_else(|| "–".to_string(), |s| self.kind.format(cx, s));
         if self.kind != Kind::Network
             && let Some((x, y)) = ui.stacked(r, span, &value, text_c)
         {
-            let full = |s: &Value| num(s, "diskFreeGb").zip(num(s, "diskTotalGb")).is_some_and(|(free, total)| free < total * 0.1);
+            let full = |s: &Value| {
+                let (free, total) = storage_space(cx, s);
+                free.zip(total).is_some_and(|(f, t)| f < t * 0.1)
+            };
             self.kind.icon(ui, last, x, y, if self.kind == Kind::Storage && last.is_some_and(full) { RED } else { icon_c });
             return;
         }
@@ -475,6 +501,17 @@ impl DockWidget for Metric {
         if self.kind == Kind::Storage {
             let now = cx.opt("show").unwrap_or("free");
             y += option_choice(ui, r, y, "show", cx.t("wopt.show"), &[("free", cx.t("wopt.free")), ("used", cx.t("wopt.used"))], now);
+            let drives = list(cx.data.get("details"), "drives");
+            if !drives.is_empty() {
+                let cur = cx.opt("drive").unwrap_or("");
+                let roots: Vec<&str> = drives.iter().map(|d| text(d, "root")).filter(|r| !r.is_empty()).collect();
+                let mut opts: Vec<(&str, &str)> = Vec::with_capacity(roots.len() + 1);
+                opts.push(("", lucent_core::i18n::bi(cx.lang, "Système", "System")));
+                for root in &roots {
+                    opts.push((root, root));
+                }
+                y += option_choice(ui, r, y, "drive", cx.t("monitor.disks"), &opts, cur);
+            }
             return y - r[1];
         }
         let now = cx.opt("view").unwrap_or("graph");
@@ -496,7 +533,7 @@ impl DockWidget for Metric {
     }
 
     fn needs(&self, open: bool) -> Vec<Need> {
-        if open { vec![Need::Telemetry, Need::Details] } else { vec![Need::Telemetry] }
+        if open || self.kind == Kind::Storage { vec![Need::Telemetry, Need::Details] } else { vec![Need::Telemetry] }
     }
 }
 

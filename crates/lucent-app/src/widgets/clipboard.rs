@@ -5,19 +5,24 @@ use chrono::TimeZone;
 use lucent_render::Quad;
 use serde_json::Value;
 
+use super::caret::Caret;
 use super::data::{flag, num, text};
 use super::format;
-use super::ui::{Ui, glyph};
+use super::ui::{KeyIn, Ui, glyph};
 use super::{Act, Cx, DockWidget, Need, Span, span_width};
 use crate::dock::Measure;
 use crate::ui::paint::Align;
 use crate::ui::theme::{Size, with_alpha};
 
 pub fn make(id: &str) -> Option<Box<dyn DockWidget>> {
-    (id == "clipboard").then(|| Box::new(Clipboard) as Box<dyn DockWidget>)
+    (id == "clipboard").then(|| Box::new(Clipboard::default()) as Box<dyn DockWidget>)
 }
 
-struct Clipboard;
+#[derive(Default)]
+struct Clipboard {
+    query: String,
+    caret: Caret,
+}
 
 fn items<'a>(cx: &Cx<'a>) -> Vec<&'a Value> {
     cx.data.get("clipboard:changed").as_array().into_iter().flatten().collect()
@@ -84,20 +89,66 @@ impl DockWidget for Clipboard {
         Some(360.0)
     }
 
+    fn opened(&mut self, _acts: &mut Vec<Act>) {
+        self.query.clear();
+        self.caret = Caret::default();
+    }
+
+    fn wants_focus(&self) -> bool {
+        true
+    }
+
     fn flyout(&mut self, ui: &mut Ui, r: [f32; 4]) -> f32 {
         let cx = ui.cx;
+        for k in ui.keys() {
+            match k {
+                KeyIn::Escape if !self.query.is_empty() => {
+                    self.query.clear();
+                    self.caret = Caret::default();
+                }
+                KeyIn::Escape => ui.close_flyout = true,
+                KeyIn::Text(t) if self.query.chars().count() + t.chars().count() > 80 => {}
+                k => {
+                    self.caret.key(&mut self.query, &k);
+                }
+            }
+        }
         let (text_c, muted_c, faint, track) = (cx.theme.text, cx.theme.muted, cx.theme.faint, cx.theme.track);
-        let list = items(cx);
+        let q = self.query.trim().to_lowercase();
+        let all = items(cx);
+        let list: Vec<&Value> = if q.is_empty() {
+            all
+        } else {
+            all.into_iter()
+                .filter(|i| {
+                    if text(i, "kind") == "image" {
+                        image_label(cx, i).to_lowercase().contains(&q)
+                    } else {
+                        text(i, "text").to_lowercase().contains(&q)
+                    }
+                })
+                .collect()
+        };
         let (pinned, recent): (Vec<&Value>, Vec<&Value>) = list.iter().partition(|i| flag(i, "pinned"));
         let mut y = r[1];
         ui.label(cx.t("widget.clipboard.name"), cx.size.font, 600, r[0], r[2], y + 10.0, Align::Start, text_c);
-        if !recent.is_empty() {
+        if !recent.is_empty() && q.is_empty() {
             let (_, hit) = ui.pill_button(if cx.rtl { r[0] } else { r[0] + r[2] }, y + 10.0, cx.t("clipboard.clear"), 11.5, !cx.rtl);
             if hit {
                 ui.act(Act::ClipClear);
             }
         }
         y += 26.0;
+        let search_r = [r[0], y, r[2], 28.0];
+        ui.quad(Quad::new(search_r[0], search_r[1], search_r[2], search_r[3], track).radius(8.0));
+        ui.edit_line(
+            [search_r[0] + 8.0, search_r[1], search_r[2] - 16.0, search_r[3]],
+            &self.query,
+            lucent_core::i18n::bi(cx.lang, "Rechercher…", "Search…"),
+            Some(&mut self.caret),
+            12.0,
+        );
+        y += 34.0;
         if list.is_empty() {
             ui.label(cx.t("clipboard.emptyHint"), 12.0, 400, r[0], r[2], y + 24.0, Align::Center, muted_c);
             y += 48.0;

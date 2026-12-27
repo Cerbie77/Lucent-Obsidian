@@ -11,8 +11,9 @@ use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::LockWorkStation;
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
-/// Tracks a pending scheduled shutdown/restart timer: `(is_restart, deadline)`.
-static SCHEDULED: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
+/// Tracks a pending scheduled shutdown/restart timer: `(is_restart, deadline, warned_mask)`.
+/// `warned_mask`: bit 0 = 5-minute warning emitted, bit 1 = 1-minute warning emitted.
+static SCHEDULED: Mutex<Option<(bool, Instant, u8)>> = Mutex::new(None);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerAction {
@@ -63,7 +64,7 @@ impl PowerAction {
 /// Returns `(is_restart, seconds_remaining)` when a scheduled power timer is active.
 pub fn scheduled() -> Option<(bool, u64)> {
     let mut guard = SCHEDULED.lock();
-    let (is_restart, deadline) = (*guard)?;
+    let (is_restart, deadline, _) = (*guard)?;
     let now = Instant::now();
     if deadline <= now {
         *guard = None;
@@ -72,14 +73,35 @@ pub fn scheduled() -> Option<(bool, u64)> {
     Some((is_restart, deadline.duration_since(now).as_secs()))
 }
 
+/// Fires once when an active timer enters the 5-minute (`<= 300s`) or 1-minute (`<= 60s`) window.
+pub fn poll_warning() -> Option<(bool, u64)> {
+    let mut guard = SCHEDULED.lock();
+    let (is_restart, deadline, ref mut mask) = (*guard).as_mut()?;
+    let now = Instant::now();
+    if *deadline <= now {
+        *guard = None;
+        return None;
+    }
+    let secs = deadline.duration_since(now).as_secs();
+    if secs <= 60 && (*mask & 2) == 0 {
+        *mask |= 3;
+        return Some((*is_restart, secs));
+    }
+    if secs <= 300 && (*mask & 1) == 0 {
+        *mask |= 1;
+        return Some((*is_restart, secs));
+    }
+    None
+}
+
 fn note_scheduled(action: PowerAction) {
     let mut guard = SCHEDULED.lock();
     match action {
         PowerAction::ShutdownIn(mins) => {
-            *guard = Some((false, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60))));
+            *guard = Some((false, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60)), 0));
         }
         PowerAction::RestartIn(mins) => {
-            *guard = Some((true, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60))));
+            *guard = Some((true, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60)), 0));
         }
         PowerAction::CancelShutdown | PowerAction::Shutdown | PowerAction::Restart => {
             *guard = None;
