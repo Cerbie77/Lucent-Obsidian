@@ -32,6 +32,16 @@ fn summary(cx: &Cx, item: Option<&Value>) -> String {
     }
 }
 
+/// Returns the trimmed URL when a clipboard text entry is a single `http://` or `https://` link.
+fn web_url(s: &str) -> Option<&str> {
+    let trimmed = s.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://")).then_some(trimmed)
+}
+
 fn image_label(cx: &Cx, i: &Value) -> String {
     let n = |k| num(i, k).unwrap_or(0.0).to_string();
     cx.tf("clipboard.image", &[("w", &n("width")), ("h", &n("height"))])
@@ -124,15 +134,18 @@ impl DockWidget for Clipboard {
                     let id = num(i, "id").unwrap_or(0.0) as u64;
                     let hovered = ui.hovered(b);
                     let btn = 24.0;
+                    let url = (text(i, "kind") != "image").then(|| web_url(text(i, "text"))).flatten();
+                    let open_b = [ui.at(b, b[2] - 6.0 - 3.0 * btn - 4.0, btn), ry + 6.0, btn, btn];
                     let pin_b = [ui.at(b, b[2] - 6.0 - 2.0 * btn - 2.0, btn), ry + 6.0, btn, btn];
                     let del_b = [ui.at(b, b[2] - 6.0 - btn, btn), ry + 6.0, btn, btn];
-                    let on_buttons = ui.hovered(pin_b) || ui.hovered(del_b);
+                    let on_buttons = ui.hovered(pin_b) || ui.hovered(del_b) || (url.is_some() && ui.hovered(open_b));
                     if hovered {
                         let c = cx.theme.card_hover;
                         ui.quad(Quad::new(b[0], b[1], b[2], b[3], c).radius(8.0));
                     }
                     let x = 8.0;
-                    let w = b[2] - x - 2.0 * btn - 16.0;
+                    let reserved = if url.is_some() { 3.0 * btn + 18.0 } else { 2.0 * btn + 16.0 };
+                    let w = b[2] - x - reserved;
                     let at = num(i, "at").unwrap_or(0.0) as i64;
                     let when = chrono::Local.timestamp_millis_opt(at).single().map(|t| format::time(cx.lang, &tf, &t)).unwrap_or_default();
                     if text(i, "kind") == "image" {
@@ -153,7 +166,17 @@ impl DockWidget for Clipboard {
                         }
                         ui.label(&meta, 10.5, 400, ui.at(b, x, w), w, ry + 31.0, Align::Start, faint);
                     }
-                    // Pin / delete show on hover (pinned items keep the pin visible).
+                    // Open URL / pin / delete show on hover (pinned items keep the pin visible).
+                    if hovered {
+                        if let Some(link) = url {
+                            if ui.icon_button(open_b, glyph::OPEN, 12.0, cx.theme.accent, None) {
+                                ui.input.release = None;
+                                ui.input.press_at = None;
+                                ui.act(Act::Open(link.to_string()));
+                                ui.close_flyout = true;
+                            }
+                        }
+                    }
                     let pinned = flag(i, "pinned");
                     if hovered || pinned {
                         let g = if pinned { glyph::UNPIN } else { glyph::PIN };
@@ -179,5 +202,19 @@ impl DockWidget for Clipboard {
 
     fn needs(&self, _open: bool) -> Vec<Need> {
         vec![Need::Clipboard]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::web_url;
+
+    #[test]
+    fn recognizes_single_line_http_urls() {
+        assert_eq!(web_url("  https://example.com/path  "), Some("https://example.com/path"));
+        assert_eq!(web_url("http://example.org"), Some("http://example.org"));
+        assert_eq!(web_url("https://example.com some notes"), None);
+        assert_eq!(web_url("file:///C:/Windows"), None);
+        assert_eq!(web_url(""), None);
     }
 }

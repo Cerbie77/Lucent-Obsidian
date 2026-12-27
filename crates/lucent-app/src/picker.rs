@@ -116,6 +116,7 @@ pub const CATALOG: &[Def] = &[
     Def { id: "links", name: "Lucent links", desc: "The Lucent Discord server and GitHub page, one click away", category: "Utilities", sizes: &["1x1", "2x1"], keywords: "discord github website site lien links lucent support community communauté" },
     Def { id: "desk-widgets", name: "Desktop widgets", desc: "Large weather, calendar, clock and photo cards on your desktop, under every app", category: "Utilities", sizes: &["1x1", "2x1"], keywords: "desktop bureau widgets cartes cards météo calendrier photo" },
     Def { id: "divider", name: "Divider", desc: "Subtle hairline separator to group items on the bar", category: "Utilities", sizes: &["auto"], keywords: "divider separator spacer line séparateur barre ligne" },
+    Def { id: "spacer", name: "Spacer", desc: "Flexible empty space to push groups apart on the bar", category: "Utilities", sizes: &["1x1", "2x1", "3x1"], keywords: "spacer space gap blank empty espace vide" },
     Def { id: "shelf", name: "File Shelf", desc: "Drop files on it to keep them at hand, copy them out to paste anywhere", category: "Productivity", sizes: &["1x1", "2x1"], keywords: "étagère drop glisser files fichiers yoink dropover" },
 ];
 
@@ -694,7 +695,7 @@ mod tests {
 
     #[test]
     fn the_catalog_matches_the_dock() {
-        assert_eq!(CATALOG.len(), 69);
+        assert_eq!(CATALOG.len(), 70);
         for d in CATALOG {
             assert!(CATEGORIES.contains(&d.category));
             assert!(crate::widgets::KNOWN.iter().any(|(id, _)| *id == d.id), "{} unknown to the dock", d.id);
@@ -712,7 +713,7 @@ mod tests {
     fn every_widget_and_category_is_translated() {
         let langs = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "ko", "zh", "nl", "fa", "uk", "pl", "he"].map(|c| Lang::parse(c));
         for l in langs {
-            for d in CATALOG.iter().filter(|d| !matches!(d.id, "folder" | "divider")) {
+            for d in CATALOG.iter().filter(|d| !matches!(d.id, "folder" | "divider" | "spacer")) {
                 for k in [format!("widget.{}.name", d.id), format!("widget.{}.desc", d.id), format!("category.{}", d.category)] {
                     assert!(lucent_core::i18n::ui_dyn(l, &k).is_some_and(|v| !v.is_empty()), "{k} in {}", l.code());
                 }
@@ -753,7 +754,7 @@ mod tests {
         assert!(search("MÉTÉO", None, Lang::Fr, &none).iter().any(|d| d.id == "weather"));
         assert!(search("usage opus", None, Lang::En, &none).iter().all(|d| d.id == "claude"));
         assert!(search("", Some("AI"), Lang::En, &none).iter().all(|d| d.category == "AI"));
-        assert_eq!(search("", None, Lang::En, &none).len(), 69);
+        assert_eq!(search("", None, Lang::En, &none).len(), 70);
         assert!(!search("", None, Lang::En, &["weather".to_string()]).iter().any(|d| d.id == "weather"));
         // smartFilter: typos and synonyms, best first.
         assert_eq!(search("wether", None, Lang::En, &none).first().map(|d| d.id), Some("weather"));

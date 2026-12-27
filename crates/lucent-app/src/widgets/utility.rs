@@ -24,6 +24,7 @@ pub fn make(id: &str) -> Option<Box<dyn DockWidget>> {
         "folders" => Box::new(Folders),
         "desk-widgets" => Box::new(DeskMenu),
         "divider" => Box::new(Divider),
+        "spacer" => Box::new(Spacer),
         _ => return None,
     })
 }
@@ -104,10 +105,21 @@ impl Rounds {
 struct Pomodoro {
     now: Rounds,
     kept: Kept,
+    /// True when this widget turned Do Not Disturb on for the current focus round.
+    dnd_set: bool,
 }
 
 impl Pomodoro {
     fn set(&mut self, cx: &Cx, acts: &mut Vec<Act>, rounds: Rounds) {
+        let was_focus = self.now.phase == Phase::Focus && self.now.ends.is_some();
+        let now_focus = rounds.phase == Phase::Focus && rounds.ends.is_some();
+        if !was_focus && now_focus && !cx.settings.do_not_disturb {
+            self.dnd_set = true;
+            acts.push(Act::Dnd(true));
+        } else if was_focus && !now_focus && self.dnd_set {
+            self.dnd_set = false;
+            acts.push(Act::Dnd(false));
+        }
         self.now = rounds;
         self.kept.save(cx, acts, "pomodoro", &rounds);
     }
@@ -769,4 +781,11 @@ impl DockWidget for Divider {
             ui.quad(Quad::new(r[0] + (r[2] - 1.0) / 2.0, r[1] + (r[3] - h) / 2.0, 1.0, h, color));
         }
     }
+}
+
+/// Blank gap widget (`1x1`, `2x1`, `3x1`) to push icon groups apart on the bar.
+struct Spacer;
+
+impl DockWidget for Spacer {
+    fn tile(&mut self, _ui: &mut Ui, _r: [f32; 4], _span: Span) {}
 }

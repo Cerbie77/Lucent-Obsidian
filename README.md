@@ -18,8 +18,12 @@ On top of upstream **v3.0.30** (`d78f438`), this fork includes:
 
 ### New Features
 - **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities** in the widget picker; vertical on top/bottom bars, horizontal on side bars.
-- **Scheduled shutdown timer** *(upstream #289)*: Power menu options for **Shut down in 15 min / 30 min / 1 hr** (`shutdown.exe /s /t <secs>`) and **Cancel shutdown timer** (`shutdown.exe /a`).
+- **Spacer widget**: blank gap widget (`spacer`, `1x1` / `2x1` / `3x1`) under **Utilities** to push icon and widget groups apart on the bar.
+- **Scheduled shutdown & restart timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`) and **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown.
 - **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list now show color-coded battery percentages when Windows reports a level.
+- **Calendar Join meeting button**: agenda rows containing Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, or GoToMeeting links show a one-click **Join** pill button.
+- **Clipboard URL quick-open**: single-line `http://` and `https://` clipboard entries show a hover **Open** button to launch the link directly.
+- **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
 
 ### Performance
 - **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches via `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.

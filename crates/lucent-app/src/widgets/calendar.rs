@@ -147,6 +147,25 @@ fn parse_time(s: &str, am: &str, pm: &str) -> Option<u32> {
     (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
+/// True when `url` is an online meeting link (Teams, Zoom, Google Meet, Webex, Whereby, Jitsi, GoToMeeting).
+pub fn is_meeting_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+        return false;
+    }
+    const HOSTS: [&str; 8] = [
+        "zoom.us/",
+        "teams.microsoft.com/",
+        "teams.live.com/",
+        "meet.google.com/",
+        "webex.com/",
+        "whereby.com/",
+        "meet.jit.si/",
+        "gotomeeting.com/",
+    ];
+    HOSTS.iter().any(|h| lower.contains(h))
+}
+
 fn letters(s: &str) -> String {
     s.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase()
 }
@@ -621,6 +640,7 @@ impl DockWidget for Calendar {
                     let row = [body[0], ry, body[2], row_h - 2.0];
                     let rcy = ry + (row_h - 2.0) / 2.0;
                     let local = e.uid.starts_with("local-");
+                    let joinable = is_meeting_url(e.url);
                     let del = [ui.at(row, row[2] - 30.0, 24.0), rcy - 12.0, 24.0, 24.0];
                     let hover = ui.hovered(row);
                     if hover {
@@ -632,7 +652,18 @@ impl DockWidget for Calendar {
                     let sq = [ui.at(row, 62.0, 24.0), rcy - 12.0, 24.0, 24.0];
                     ui.quad(Quad::new(sq[0], sq[1], 24.0, 24.0, color).radius(6.0));
                     ui.glyph(glyph::CALENDAR, 12.0, sq[0] + 12.0, rcy, [1.0; 4]);
-                    let tw = row[2] - 94.0 - if local { 34.0 } else { 6.0 };
+                    let mut right_pad = if local { 34.0 } else { 6.0 };
+                    let mut join_hit = false;
+                    let mut join_rect = [0.0; 4];
+                    if joinable {
+                        let end = if cx.rtl { row[0] + right_pad } else { row[0] + row[2] - right_pad };
+                        let label = lucent_core::i18n::bi(cx.lang, "Rejoindre", "Join");
+                        let (jb, hit) = ui.pill_button(end, rcy, label, 11.0, !cx.rtl);
+                        join_rect = jb;
+                        join_hit = hit;
+                        right_pad += jb[2] + 6.0;
+                    }
+                    let tw = (row[2] - 94.0 - right_pad).max(0.0);
                     let title = e.title;
                     let sub = [e.calendar, e.location].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
                     let ty = if sub.is_empty() { rcy } else { rcy - 7.0 };
@@ -640,13 +671,20 @@ impl DockWidget for Calendar {
                     if !sub.is_empty() {
                         ui.label(&sub, 11.0, 400, ui.at(row, 94.0, tw), tw, rcy + 8.0, Align::Start, muted);
                     }
+                    if join_hit {
+                        ui.input.release = None;
+                        ui.input.press_at = None;
+                        ui.act(Act::OpenTarget(e.url.to_string()));
+                        ui.close_flyout = true;
+                        continue;
+                    }
                     if local && hover {
                         if ui.icon_button(del, glyph::DELETE, 11.0, muted, None) {
                             ui.act(Act::EventDelete(e.uid.to_string()));
                             continue;
                         }
                     }
-                    if ui.clicked(row) && !(local && ui.hovered(del)) {
+                    if ui.clicked(row) && !(local && ui.hovered(del)) && !(joinable && ui.hovered(join_rect)) {
                         ui.act(Act::OpenTarget(if e.url.is_empty() { "calendar-app".into() } else { e.url.to_string() }));
                     }
                 }
@@ -753,5 +791,14 @@ mod tests {
         assert_eq!(calendar_color("lucent"), rgba(0x30, 0xD1, 0x58, 1.0));
         // "work": the WebView's hash is 3655441, % 5 = 1 (purple).
         assert_eq!(calendar_color("Work"), ALL_DAY_PURPLE);
+    }
+
+    #[test]
+    fn detects_online_meeting_links() {
+        assert!(is_meeting_url("https://meet.google.com/abc-defg-hij"));
+        assert!(is_meeting_url("https://us02web.zoom.us/j/123456"));
+        assert!(is_meeting_url("https://teams.microsoft.com/l/meetup-join/123"));
+        assert!(!is_meeting_url("https://example.com/notes"));
+        assert!(!is_meeting_url(""));
     }
 }

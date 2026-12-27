@@ -214,7 +214,7 @@ pub const KNOWN: &[(&str, &str)] = &[
     ("mic", "2x1"), ("top-cpu", "2x1"), ("top-ram", "2x1"), ("gpu", "1x1"), ("cpu-temp", "1x1"), ("network", "2x1"),
     ("battery", "1x1"), ("device-battery", "2x1"), ("storage", "1x1"), ("hidden-tray", "auto"), ("usb", "auto"), ("brightness", "1x1"), ("volume", "1x1"),
     ("keyboard", "1x1"), ("clock", "1x1"), ("search", "2x1"), ("world-clocks", "3x1"), ("weather", "2x1"), ("prayer", "2x1"),
-    ("recent", "2x1"), ("sun", "2x1"), ("folders", "2x1"), ("stopwatch", "1x1"), ("desktops", "2x1"), ("shelf", "1x1"), ("folder", "auto"), ("games", "2x1"), ("launcher", "1x1"), ("notifications", "1x1"), ("links", "1x1"), ("wifi", "1x1"), ("desk-widgets", "1x1"), ("trends", "2x1"), ("divider", "auto"),
+    ("recent", "2x1"), ("sun", "2x1"), ("folders", "2x1"), ("stopwatch", "1x1"), ("desktops", "2x1"), ("shelf", "1x1"), ("folder", "auto"), ("games", "2x1"), ("launcher", "1x1"), ("notifications", "1x1"), ("links", "1x1"), ("wifi", "1x1"), ("desk-widgets", "1x1"), ("trends", "2x1"), ("divider", "auto"), ("spacer", "1x1"),
 ];
 
 /// The stored layout (`kv.layout`, JSON) as `sanitizeLayout` reads it: unknown widgets and repeated instances

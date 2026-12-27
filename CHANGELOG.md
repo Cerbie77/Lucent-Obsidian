@@ -2,6 +2,15 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
+## [3.0.30+features] - 2026-12-27
+
+### Added
+- **Spacer widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)**: Added a `spacer` widget (`1x1`, `2x1`, `3x1`) under Utilities to push icon and widget groups apart on the bar (`CATALOG` count `69` → `70`).
+- **Power menu restart timers & live countdown (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/ui/menu.rs`, `crates/lucent-app/src/dock.rs`)**: Added **Restart in 15 min / 30 min / 1 hr** (`PowerAction::RestartIn(u32)`) alongside the shutdown timers, tracked active timer deadlines via `power::scheduled()`, and displayed the live remaining countdown on the **Cancel timer** menu row.
+- **Calendar "Join" meeting button (`crates/lucent-app/src/widgets/calendar.rs`)**: Added `is_meeting_url()` detecting Zoom, Teams, Google Meet, Webex, Whereby, Jitsi, and GoToMeeting links and rendered a one-click **Join** pill button on matching agenda rows (with unit tests).
+- **Clipboard URL quick-open (`crates/lucent-app/src/widgets/clipboard.rs`)**: Added `web_url()` detection for single-line `http://` / `https://` clipboard entries and a hover **Open** button (`glyph::OPEN`) to launch the link directly (with unit tests).
+- **Pomodoro auto Do Not Disturb (`crates/lucent-app/src/widgets/utility.rs`)**: Automatically enables Do Not Disturb when starting a focus round (only if it was not already enabled) and restores it off when the focus round pauses, resets, or completes.
+
 ## [3.0.30+fixes] - 2026-12-27 (`b55180e`)
 
 ### Performance

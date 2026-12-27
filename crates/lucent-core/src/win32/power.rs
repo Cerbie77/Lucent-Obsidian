@@ -4,10 +4,15 @@
 
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
+use parking_lot::Mutex;
 use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::LockWorkStation;
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
+
+/// Tracks a pending scheduled shutdown/restart timer: `(is_restart, deadline)`.
+static SCHEDULED: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerAction {
@@ -17,7 +22,9 @@ pub enum PowerAction {
     Shutdown,
     /// Schedule a shutdown after `minutes` (`shutdown.exe /s /t <secs>`).
     ShutdownIn(u32),
-    /// Cancel a pending scheduled shutdown (`shutdown.exe /a`).
+    /// Schedule a restart after `minutes` (`shutdown.exe /r /t <secs>`).
+    RestartIn(u32),
+    /// Cancel a pending scheduled shutdown or restart (`shutdown.exe /a`).
     CancelShutdown,
 }
 
@@ -31,6 +38,9 @@ impl PowerAction {
             "shutdown-15" => Some(PowerAction::ShutdownIn(15)),
             "shutdown-30" => Some(PowerAction::ShutdownIn(30)),
             "shutdown-60" => Some(PowerAction::ShutdownIn(60)),
+            "restart-15" => Some(PowerAction::RestartIn(15)),
+            "restart-30" => Some(PowerAction::RestartIn(30)),
+            "restart-60" => Some(PowerAction::RestartIn(60)),
             "shutdown-cancel" => Some(PowerAction::CancelShutdown),
             _ => None,
         }
@@ -43,9 +53,38 @@ impl PowerAction {
             PowerAction::Restart => Some(vec!["/r".into(), "/t".into(), "0".into()]),
             PowerAction::Shutdown => Some(vec!["/s".into(), "/t".into(), "0".into()]),
             PowerAction::ShutdownIn(mins) => Some(vec!["/s".into(), "/t".into(), mins.saturating_mul(60).to_string()]),
+            PowerAction::RestartIn(mins) => Some(vec!["/r".into(), "/t".into(), mins.saturating_mul(60).to_string()]),
             PowerAction::CancelShutdown => Some(vec!["/a".into()]),
             PowerAction::Lock | PowerAction::Sleep => None,
         }
+    }
+}
+
+/// Returns `(is_restart, seconds_remaining)` when a scheduled power timer is active.
+pub fn scheduled() -> Option<(bool, u64)> {
+    let mut guard = SCHEDULED.lock();
+    let (is_restart, deadline) = (*guard)?;
+    let now = Instant::now();
+    if deadline <= now {
+        *guard = None;
+        return None;
+    }
+    Some((is_restart, deadline.duration_since(now).as_secs()))
+}
+
+fn note_scheduled(action: PowerAction) {
+    let mut guard = SCHEDULED.lock();
+    match action {
+        PowerAction::ShutdownIn(mins) => {
+            *guard = Some((false, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60))));
+        }
+        PowerAction::RestartIn(mins) => {
+            *guard = Some((true, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60))));
+        }
+        PowerAction::CancelShutdown | PowerAction::Shutdown | PowerAction::Restart => {
+            *guard = None;
+        }
+        PowerAction::Lock | PowerAction::Sleep => {}
     }
 }
 
@@ -55,16 +94,21 @@ fn dry_run() -> bool {
 
 pub fn run(action: PowerAction) -> Result<(), String> {
     if dry_run() {
+        note_scheduled(action);
         super::exit_log(&format!("power action (dry run): {action:?}"));
         return Ok(());
     }
     if let Some(args) = action.shutdown_args() {
-        return Command::new("shutdown.exe")
+        let res = Command::new("shutdown.exe")
             .args(args)
             .creation_flags(CREATE_NO_WINDOW.0)
             .spawn()
             .map(|_| ())
             .map_err(|e| format!("shutdown.exe: {e}"));
+        if res.is_ok() {
+            note_scheduled(action);
+        }
+        return res;
     }
     unsafe {
         match action {
@@ -95,6 +139,8 @@ mod tests {
         assert_eq!(PowerAction::Shutdown.shutdown_args(), Some(vec!["/s".into(), "/t".into(), "0".into()]));
         assert_eq!(PowerAction::parse("shutdown-30"), Some(PowerAction::ShutdownIn(30)));
         assert_eq!(PowerAction::ShutdownIn(15).shutdown_args(), Some(vec!["/s".into(), "/t".into(), "900".into()]));
+        assert_eq!(PowerAction::parse("restart-30"), Some(PowerAction::RestartIn(30)));
+        assert_eq!(PowerAction::RestartIn(60).shutdown_args(), Some(vec!["/r".into(), "/t".into(), "3600".into()]));
         assert_eq!(PowerAction::CancelShutdown.shutdown_args(), Some(vec!["/a".into()]));
         assert_eq!(PowerAction::Lock.shutdown_args(), None);
         assert_eq!(PowerAction::Sleep.shutdown_args(), None);

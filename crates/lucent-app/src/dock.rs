@@ -3737,6 +3737,14 @@ impl Dock {
             }
             Act::PowerMenu => {
                 let bi = |fr, en| lucent_core::i18n::bi(self.lang, fr, en);
+                let cancel_label = match lucent_core::win32::power::scheduled() {
+                    Some((is_restart, secs)) => {
+                        let (m, s) = (secs / 60, secs % 60);
+                        let kind = if is_restart { bi("redémarrage", "restart") } else { bi("arrêt", "shutdown") };
+                        format!("{} ({kind} {m}:{s:02})", bi("Annuler le minuteur", "Cancel timer"))
+                    }
+                    None => bi("Annuler le minuteur d'arrêt", "Cancel power timer").to_string(),
+                };
                 let v = vec![
                     e(Action::Lock, ui("sysmenu.lock"), false),
                     e(Action::Sleep, ui("sysmenu.sleep"), false),
@@ -3745,7 +3753,10 @@ impl Dock {
                     e(Action::Shutdown15, bi("Arrêter dans 15 min", "Shut down in 15 min"), true),
                     e(Action::Shutdown30, bi("Arrêter dans 30 min", "Shut down in 30 min"), false),
                     e(Action::Shutdown60, bi("Arrêter dans 1 h", "Shut down in 1 hr"), false),
-                    e(Action::ShutdownCancel, bi("Annuler l'arrêt programmé", "Cancel shutdown timer"), false),
+                    e(Action::Restart15, bi("Redémarrer dans 15 min", "Restart in 15 min"), true),
+                    e(Action::Restart30, bi("Redémarrer dans 30 min", "Restart in 30 min"), false),
+                    e(Action::Restart60, bi("Redémarrer dans 1 h", "Restart in 1 hr"), false),
+                    menu::Entry { action: Action::ShutdownCancel, label: cancel_label.into(), icon: ' ', enabled: true, separator_before: true },
                 ];
                 (Target::Power, v, vec![Self::confirm_label(self.lang, Action::Restart), Self::confirm_label(self.lang, Action::Shutdown)])
             }
@@ -4012,6 +4023,9 @@ impl Dock {
                 Action::Shutdown15 => P::ShutdownIn(15),
                 Action::Shutdown30 => P::ShutdownIn(30),
                 Action::Shutdown60 => P::ShutdownIn(60),
+                Action::Restart15 => P::RestartIn(15),
+                Action::Restart30 => P::RestartIn(30),
+                Action::Restart60 => P::RestartIn(60),
                 Action::ShutdownCancel => P::CancelShutdown,
                 _ => return None,
             };
