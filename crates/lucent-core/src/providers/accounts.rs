@@ -160,6 +160,7 @@ pub const AI_PROVIDERS: &[AiProvider] = &[
     AiProvider { id: "deepseek", name: "DeepSeek", login: None, manual_secrets: &["deepseek_api_key"], usage: Usage::Builtin },
     AiProvider { id: "glm", name: "GLM", login: None, manual_secrets: &["glm_api_key"], usage: Usage::Builtin },
     AiProvider { id: "minimax", name: "MiniMax", login: None, manual_secrets: &["minimax_api_key"], usage: Usage::Builtin },
+    AiProvider { id: "cursor", name: "Cursor", login: None, manual_secrets: &["cursor_api_key"], usage: Usage::Builtin },
 ];
 
 pub fn ai(id: &str) -> Option<&'static AiProvider> {
@@ -169,6 +170,61 @@ pub fn ai(id: &str) -> Option<&'static AiProvider> {
 /// Base URL of MiniMax's API for the Settings › Accounts region (`cn` default, `global` for api.minimax.io).
 pub fn minimax_base(region: &str) -> &'static str {
     if region.eq_ignore_ascii_case("global") { "https://api.minimax.io" } else { "https://api.minimaxi.com" }
+}
+
+/// Parses Cursor's official Team Admin `POST /teams/spend` response. Pure.
+pub fn parse_cursor_spend(v: &Value) -> Value {
+    let members = v.get("teamMemberSpend").and_then(Value::as_array).cloned().unwrap_or_default();
+    let total_cents: f64 = members
+        .iter()
+        .filter_map(|m| m.get("spendCents").or_else(|| m.get("overallSpendCents")).and_then(Value::as_f64))
+        .sum();
+    let total_usd = (total_cents / 100.0 * 100.0).round() / 100.0;
+    let mut tiers = Vec::new();
+    if !members.is_empty() {
+        tiers.push(json!({
+            "label": "Team spend",
+            "value": format!("${total_usd:.2}"),
+            "members": members.len(),
+        }));
+    }
+    json!({
+        "provider": "Cursor",
+        "plan": "Team",
+        "spendCents": total_cents,
+        "members": members.len(),
+        "tiers": tiers,
+    })
+}
+
+/// Fetches Cursor Team/Enterprise spend using an official Admin API key (`https://api.cursor.com`).
+/// Uses HTTP Basic auth (API key as username, empty password) and never scrapes personal `state.vscdb` tokens.
+pub async fn cursor_usage(key: &str) -> Result<Value, String> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return Err("Cursor Team Admin API key is empty".into());
+    }
+    static CURSOR_CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
+        reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(20))
+            .build()
+            .map_err(|e| e.to_string())
+    });
+    let resp = CURSOR_CLIENT
+        .clone()?
+        .post("https://api.cursor.com/teams/spend")
+        .basic_auth(trimmed, Some(""))
+        .json(&json!({}))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("Cursor API HTTP {}", status.as_u16()));
+    }
+    let body: Value = resp.json().await.map_err(|e| e.to_string())?;
+    Ok(parse_cursor_spend(&body))
 }
 
 /// A readable error for MiniMax's in-band `base_resp.status_code` (never exposes upstream text).
@@ -829,6 +885,21 @@ mod tests {
         assert!(minimax_error(1016).contains("invalid or expired"));
         assert!(minimax_error(1003).contains("region"));
         assert!(minimax_error(4321).contains("4321"));
+    }
+
+    #[test]
+    fn cursor_team_spend_is_parsed() {
+        let sample = json!({
+            "teamMemberSpend": [
+                { "email": "a@example.com", "spendCents": 1250 },
+                { "email": "b@example.com", "overallSpendCents": 750 }
+            ]
+        });
+        let out = parse_cursor_spend(&sample);
+        assert_eq!(out["provider"], "Cursor");
+        assert_eq!(out["members"], 2);
+        assert_eq!(out["spendCents"], 2000.0);
+        assert_eq!(out["tiers"][0]["value"], "$20.00");
     }
 
     #[test]

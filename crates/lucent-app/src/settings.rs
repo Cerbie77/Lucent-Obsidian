@@ -1699,10 +1699,31 @@ fn build() -> Table {
         Some("effort.hint"),
         seg(&["auto", "low", "medium", "high", "max"], |s| s.chat_effort.clone(), |s, v| s.chat_effort = v.into(), |l, v| dk(l, &format!("effort.{v}"), v)),
     );
+    b.row(
+        Label::Bi("Routage intelligent", "Smart model routing"),
+        None,
+        seg(&["off", "quality", "local"], |s| s.smart_route_mode.clone(), |s, v| s.smart_route_mode = v.into(), |l, v| match v {
+            "quality" => lucent_core::i18n::bi(l, "Qualité d'abord", "Quality first").into(),
+            "local" => lucent_core::i18n::bi(l, "Local d'abord", "Local first").into(),
+            _ => lucent_core::i18n::bi(l, "Désactivé", "Off").into(),
+        }),
+    );
     b.sec(K("aichat.keys"), None);
     b.row(K("account.gemini.chatKey"), None, Ctl::Secret("gemini_api_key"));
     b.row(K("account.deepseek.openrouter"), None, Ctl::Secret("openrouter_api_key"));
+    b.row(Label::Bi("Clé Admin Cursor (Team)", "Cursor Team Admin key"), None, Ctl::Secret("cursor_api_key"));
     b.sec(K("local.title"), Some("local.desc"));
+    b.row(
+        Label::Bi("Serveur IA local", "Local AI server"),
+        None,
+        seg(&["ollama", "lm-studio", "bionic"], |s| s.local_ai_backend.clone(), |s, v| s.local_ai_backend = v.into(), |_, v| match v {
+            "lm-studio" => "LM Studio".into(),
+            "bionic" => "Bionic / OpenAI".into(),
+            _ => "Ollama".into(),
+        }),
+    );
+    b.row(Label::Bi("URL IA locale (OpenAI /v1)", "Local AI URL (OpenAI /v1)"), None, text!("http://127.0.0.1:1234/v1", local_ai_url)).show = |s| s.local_ai_backend != "ollama";
+    b.row(Label::Bi("Clé API IA locale", "Local AI API key"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend != "ollama";
     b.row(Label::None, None, Ctl::Custom(Custom::LocalAi));
     b.sec(K("dictation.title"), Some("dictation.desc"));
     b.row(K("dictation.on"), Some("dictation.onHint"), toggle!(dictation.enabled));

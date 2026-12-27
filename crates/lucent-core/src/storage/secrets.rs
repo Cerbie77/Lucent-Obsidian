@@ -35,6 +35,8 @@ pub const KNOWN_SECRETS: &[&str] = &[
     "api_counter_token",
     "ics_urls",
     "dictation_api_key",
+    "cursor_api_key",
+    "local_ai_api_key",
 ];
 
 pub fn set(db: &Db, name: &str, value: &str) -> Result<(), String> {

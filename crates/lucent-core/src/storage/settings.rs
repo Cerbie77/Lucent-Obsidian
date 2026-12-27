@@ -363,6 +363,12 @@ pub struct Settings {
     pub keep_other_screens: bool,
     /// Group Chromium browser profiles (e.g. `Chrome.UserData.Profile1`, `MSEdge.UserData.Profile1`) as separate bar icons.
     pub separate_browser_profiles: bool,
+    /// Local AI backend: "ollama" | "lm-studio" | "bionic" (OpenAI-compatible `/v1` server).
+    pub local_ai_backend: String,
+    /// Base URL for LM Studio / BionicGPT / custom OpenAI-compatible local AI server (empty = backend default).
+    pub local_ai_url: String,
+    /// Smart model routing mode in AI chat: "off" | "quality" | "local".
+    pub smart_route_mode: String,
     /// Widgets on the bar cannot be dragged, resized, pulled off or removed.
     pub lock_widgets: bool,
     /// The bar's ends, inner rim and Start button cannot be dragged to resize it (Settings still can).
@@ -635,6 +641,9 @@ impl Default for Settings {
             gpu_preference: "auto".into(),
             keep_other_screens: false,
             separate_browser_profiles: false,
+            local_ai_backend: "ollama".into(),
+            local_ai_url: String::new(),
+            smart_route_mode: "off".into(),
             lock_widgets: false,
             lock_bar_size: false,
             font: "Inter".into(),

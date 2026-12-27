@@ -76,6 +76,98 @@ pub fn efforts(provider: &str) -> &'static [&'static str] {
     }
 }
 
+/// Request complexity category for zero-cost local smart routing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RequestKind {
+    Privacy,
+    Simple,
+    Standard,
+    Complex,
+}
+
+/// Selected provider, effort level, and short explanation for a routed chat message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Route {
+    pub provider: String,
+    pub effort: Option<&'static str>,
+    pub kind: RequestKind,
+    pub reason: &'static str,
+}
+
+/// Classifies the latest user turn locally before any network call. Pure.
+pub fn classify_request(prompt: &str) -> RequestKind {
+    let lower = prompt.to_ascii_lowercase();
+    let sensitive = ["sk-", "ghp_", "akia", "begin private key", "password=", "password:", "secret=", "api_key=", "bearer "];
+    if sensitive.iter().any(|p| lower.contains(p)) {
+        return RequestKind::Privacy;
+    }
+    let complex_markers = [
+        "```", "fn ", "pub fn", "impl ", "def ", "class ", "select ", "traceback", "stack trace",
+        "refactor", "debug", "algorithm", "architecture", "optimize", "optimise", "prove ", "regex", "benchmark",
+    ];
+    if prompt.len() > 800 || complex_markers.iter().any(|m| lower.contains(m)) {
+        return RequestKind::Complex;
+    }
+    if prompt.trim().chars().count() <= 120 && !prompt.contains('\n') {
+        return RequestKind::Simple;
+    }
+    RequestKind::Standard
+}
+
+/// Picks the best available provider and effort level for the last user message. Pure.
+/// When `prefer_local` is true, simple/standard prompts prefer local models (Ollama / LM Studio / BionicGPT).
+pub fn route(turns: &[Turn], available: &[String], prefer_local: bool) -> Option<Route> {
+    if available.is_empty() {
+        return None;
+    }
+    let last_user = turns.iter().rev().find(|t| t.who == "user").map(|t| t.text.as_str()).unwrap_or("");
+    let kind = classify_request(last_user);
+    let local = available.iter().find(|id| id.starts_with(super::local_ai::PREFIX));
+    let best_cloud = available
+        .iter()
+        .filter(|id| !id.starts_with(super::local_ai::PREFIX))
+        .max_by_key(|id| arena(id).map_or(0, |a| a.1));
+    let fast_cloud = ["gemini", "deepseek", "minimax", "gemma"]
+        .into_iter()
+        .find_map(|p| available.iter().find(|id| id.as_str() == p));
+    let fallback = available.first()?;
+    let (chosen, target_effort, reason) = match kind {
+        RequestKind::Privacy => match local {
+            Some(l) => (l, "medium", "sensitive text kept local"),
+            None => (best_cloud.unwrap_or(fallback), "medium", "no local model available"),
+        },
+        RequestKind::Simple => {
+            if prefer_local {
+                if let Some(l) = local {
+                    (l, "low", "short prompt on local model")
+                } else {
+                    (fast_cloud.or(best_cloud).unwrap_or(fallback), "low", "short prompt on fast model")
+                }
+            } else {
+                (fast_cloud.or(local).or(best_cloud).unwrap_or(fallback), "low", "short prompt on fast model")
+            }
+        }
+        RequestKind::Standard => {
+            if prefer_local {
+                if let Some(l) = local {
+                    (l, "medium", "standard prompt on local model")
+                } else {
+                    (best_cloud.unwrap_or(fallback), "medium", "balanced cloud model")
+                }
+            } else {
+                (best_cloud.or(local).unwrap_or(fallback), "medium", "balanced cloud model")
+            }
+        }
+        RequestKind::Complex => (best_cloud.or(local).unwrap_or(fallback), "high", "complex request on top model"),
+    };
+    Some(Route {
+        provider: chosen.clone(),
+        effort: effort(chosen, target_effort),
+        kind,
+        reason,
+    })
+}
+
 /// The level an AI gets for the picked one: the same, else its nearest (the higher of two). None on « auto » or when it
 /// has no levels. Pure.
 pub fn effort(provider: &str, picked: &str) -> Option<&'static str> {
@@ -498,5 +590,18 @@ mod tests {
         assert!(available("minimax", |n| (n == "minimax_api_key").then(|| "k".to_string())) && !available("minimax", |_| None));
         assert_eq!(keys("minimax"), &["minimax_api_key"]);
         assert_eq!(parse_reply("chatgpt", br#"{"type":"turn.failed","error":{"message":"usage limit reached"}}"#), Err("usage limit reached".into()));
+
+        // Smart routing tests
+        assert_eq!(classify_request("hi there"), RequestKind::Simple);
+        assert_eq!(classify_request("please refactor this fn foo() {}"), RequestKind::Complex);
+        assert_eq!(classify_request("my key is sk-123456"), RequestKind::Privacy);
+        let pool = vec!["claude".to_string(), "gemini".to_string(), "local:gemma3:4b".to_string()];
+        let r_priv = route(&[Turn { who: "user".into(), text: "check password=abc".into() }], &pool, false).unwrap();
+        assert_eq!(r_priv.provider, "local:gemma3:4b");
+        let r_cplx = route(&[Turn { who: "user".into(), text: "debug this stack trace please".into() }], &pool, true).unwrap();
+        assert_eq!(r_cplx.provider, "gemini"); // highest ARENA among pool (1496 > 1473)
+        assert_eq!(r_cplx.effort, Some("high"));
+        let r_simple_local = route(&[Turn { who: "user".into(), text: "hello".into() }], &pool, true).unwrap();
+        assert_eq!(r_simple_local.provider, "local:gemma3:4b");
     }
 }

@@ -44,6 +44,9 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Free Storage per-drive picker**: choose any detected fixed drive (`System`, `C:`, `D:`, ...) in widget options, with low-space (`< 10%`) warning highlighting.
 - **Pomodoro auto Do Not Disturb**: automatically enables Do Not Disturb for focus rounds (when not already enabled) and turns it back off when paused, reset, or finished.
 - **Diagnostics Markdown summary & inline log tail**: adds `diagnostics::markdown_summary()` with a **Copy summary** button in **Settings > About > Diagnostics**, plus an inline view of the last 5 sanitized lines of `exit.log`.
+- **Cursor Team Admin API (`accounts.rs`, `secrets.rs`, `settings.rs`)**: adds DPAPI-stored `cursor_api_key` and `cursor_usage()` targeting the official `https://api.cursor.com/teams/spend` endpoint (HTTP Basic auth), without scraping personal `state.vscdb` tokens.
+- **LM Studio & BionicGPT / OpenAI-compatible local AI (`local_ai.rs`, `settings.rs`)**: adds **Local AI server** selector (`Ollama`, `LM Studio`, `Bionic / OpenAI`), custom `/v1` base URL (loopback HTTP or remote HTTPS), optional DPAPI API key, and OpenAI-compatible `/models` + `/chat/completions` support.
+- **Smart model routing (`chat.rs`, `settings.rs`)**: adds a pure zero-cost request router (`Off`, `Quality first`, `Local first`) with privacy-sensitive prompt detection (forcing local models when available), complexity escalation to top `ARENA` models at high effort, and unit tests.
 
 ### Performance
 - **Zero wasted texture fetches on solid UI quads** *(ref upstream #291)*: `ui.wgsl` computes `dpdx`/`dpdy` once and branches with `textureSampleGrad`, cutting untextured rects, borders, dividers, and shadows from 3 samples per pixel to 0.

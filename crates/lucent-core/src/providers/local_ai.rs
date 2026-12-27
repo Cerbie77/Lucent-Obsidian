@@ -15,6 +15,8 @@ use super::chat::Turn;
 /// What a local model's id starts with in the chat (`local:gemma3:1b`).
 pub const PREFIX: &str = "local:";
 const API: &str = "http://127.0.0.1:11434";
+/// Default OpenAI-compatible local server URL for LM Studio (also compatible with BionicGPT / llama.cpp / vLLM).
+pub const LM_STUDIO_URL: &str = "http://127.0.0.1:1234/v1";
 const INSTALLER_URL: &str = "https://ollama.com/download/OllamaSetup.exe";
 /// A first reply loads the model into memory first, which takes a while on a slow disk.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(300);
@@ -70,6 +72,87 @@ pub fn exe() -> Option<PathBuf> {
 fn client(timeout: Duration) -> Result<reqwest::Client, String> {
     // No proxy: the API is on this PC.
     reqwest::Client::builder().timeout(timeout).no_proxy().build().map_err(|e| e.to_string())
+}
+
+/// Normalizes an OpenAI-compatible base URL (trimming trailing slashes and ensuring `/v1` is not doubled). Pure.
+pub fn openai_endpoint(base: &str, path: &str) -> String {
+    let trimmed = base.trim().trim_end_matches('/');
+    let root = if trimmed.is_empty() { LM_STUDIO_URL } else { trimmed };
+    let root = root.strip_suffix("/chat/completions").unwrap_or(root).trim_end_matches('/');
+    if root.ends_with("/v1") {
+        format!("{root}{path}")
+    } else {
+        format!("{root}/v1{path}")
+    }
+}
+
+/// Allows plain HTTP only on loopback hosts; remote servers (e.g. hosted BionicGPT) must use HTTPS. Pure.
+pub fn is_local_or_https(url: &str) -> bool {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let Ok(parsed) = reqwest::Url::parse(trimmed) else { return false };
+    if parsed.scheme() == "https" {
+        return parsed.host_str().is_some();
+    }
+    if parsed.scheme() != "http" {
+        return false;
+    }
+    matches!(parsed.host_str().map(|h| h.to_ascii_lowercase()).as_deref(), Some("127.0.0.1" | "localhost" | "[::1]" | "::1"))
+}
+
+/// Parses OpenAI-compatible `GET /v1/models` `{ data: [{ id }] }` into sorted `(id, 0)` tuples. Pure.
+pub fn parse_openai_models(v: &Value) -> Vec<(String, u64)> {
+    let mut out: Vec<(String, u64)> = v
+        .get("data")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), 0)))
+        .collect();
+    out.sort();
+    out
+}
+
+/// Lists loaded models from LM Studio, BionicGPT, or any OpenAI-compatible `/v1` server.
+pub async fn openai_models(base_url: &str, api_key: Option<&str>) -> Result<Vec<(String, u64)>, String> {
+    if !is_local_or_https(base_url) {
+        return Err("remote local-AI URLs must use https://".into());
+    }
+    let url = openai_endpoint(base_url, "/models");
+    let mut req = client(Duration::from_secs(3))?.get(&url);
+    if let Some(k) = api_key.filter(|k| !k.trim().is_empty()) {
+        req = req.bearer_auth(k.trim());
+    }
+    let v: Value = req.send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
+    Ok(parse_openai_models(&v))
+}
+
+/// Sends a chat completion request to LM Studio, BionicGPT, or any OpenAI-compatible `/v1` server.
+pub async fn openai_reply(base_url: &str, model: &str, turns: &[Turn], api_key: Option<&str>) -> Result<String, String> {
+    if !is_local_or_https(base_url) {
+        return Err("remote local-AI URLs must use https://".into());
+    }
+    let url = openai_endpoint(base_url, "/chat/completions");
+    let body = json!({
+        "model": model,
+        "messages": messages(turns),
+        "stream": false,
+    });
+    let mut req = client(REPLY_TIMEOUT)?.post(&url).json(&body);
+    if let Some(k) = api_key.filter(|k| !k.trim().is_empty()) {
+        req = req.bearer_auth(k.trim());
+    }
+    let resp = req.send().await.map_err(|e| e.to_string())?;
+    let status = resp.status();
+    let v: Value = resp.json().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        let msg = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("request failed");
+        return Err(format!("{msg} (HTTP {})", status.as_u16()));
+    }
+    let text = without_thinking(v.pointer("/choices/0/message/content").and_then(Value::as_str).unwrap_or(""));
+    if text.is_empty() { Err("empty answer".into()) } else { Ok(text) }
 }
 
 /// The models Ollama has, name and size on disk; Err when Ollama does not answer.
@@ -660,6 +743,15 @@ mod tests {
         assert_eq!(parse_pull_line(b"garbage"), PullLine::Skip);
         let v: Value = serde_json::from_str(r#"{"models":[{"name":"qwen3:4b","size":2500},{"name":"gemma3:1b","size":806}]}"#).unwrap();
         assert_eq!(parse_models(&v), vec![("gemma3:1b".into(), 806), ("qwen3:4b".into(), 2500)]);
+        assert_eq!(openai_endpoint("", "/models"), "http://127.0.0.1:1234/v1/models");
+        assert_eq!(openai_endpoint("http://127.0.0.1:1234", "/chat/completions"), "http://127.0.0.1:1234/v1/chat/completions");
+        assert_eq!(openai_endpoint("https://bionic.example.com/v1/", "/models"), "https://bionic.example.com/v1/models");
+        assert!(is_local_or_https("http://127.0.0.1:1234/v1"));
+        assert!(is_local_or_https("http://localhost:8000/v1"));
+        assert!(is_local_or_https("https://bionic.example.com/v1"));
+        assert!(!is_local_or_https("http://evil.example.com/v1"));
+        let om: Value = serde_json::from_str(r#"{"data":[{"id":"qwen2.5-7b"},{"id":"llama-3.2-3b"}]}"#).unwrap();
+        assert_eq!(parse_openai_models(&om), vec![("llama-3.2-3b".into(), 0), ("qwen2.5-7b".into(), 0)]);
         assert_eq!(without_thinking("<think>\nhmm\n</think>\n\nHello"), "Hello");
         assert_eq!(without_thinking("no tags"), "no tags");
         let turns = [Turn { who: "user".into(), text: "hi ".into() }, Turn { who: "claude".into(), text: "Hello".into() }];
