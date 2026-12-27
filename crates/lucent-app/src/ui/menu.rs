@@ -477,8 +477,8 @@ mod tests {
     fn app_menus_follow_the_app_state() {
         let actions = |e: Vec<Entry>| e.iter().map(|e| e.action).collect::<Vec<_>>();
         assert_eq!(actions(app_entries(Lang::En, 0, true, false)), [Action::Open, Action::RunAsAdmin, Action::Pin, Action::Uninstall]);
-        assert_eq!(actions(app_entries(Lang::En, 2, true, true)), [Action::NewWindow, Action::RunAsAdmin, Action::Close, Action::EndTask, Action::Unpin, Action::Uninstall]);
-        assert_eq!(app_entries(Lang::En, 2, true, true)[2].label, "Close all windows");
+        assert_eq!(actions(app_entries(Lang::En, 2, true, true)), [Action::NewWindow, Action::RunAsAdmin, Action::SnapLeft, Action::SnapRight, Action::SnapMaximize, Action::SnapCenter, Action::Close, Action::EndTask, Action::Unpin, Action::Uninstall]);
+        assert_eq!(app_entries(Lang::En, 2, true, true)[6].label, "Close all windows");
         assert_eq!(app_entries(Lang::Fr, 0, true, false)[0].label, "Ouvrir");
         // An app that is a file on disk also shows its folder.
         assert_eq!(actions(app_entries_with(Lang::En, 1, true, true, true, None))[..3], [Action::NewWindow, Action::RunAsAdmin, Action::Reveal]);

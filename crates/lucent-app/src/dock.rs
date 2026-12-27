@@ -5087,7 +5087,7 @@ mod tests {
             d.set_window(1920.0, d.window_height());
             let menu = d.menu.as_ref().unwrap();
             assert!(menu.rect[1] >= 0.0 && menu.rect[1] + menu.rect[3] <= d.screen.1);
-            let row = menu.rows[2];
+            let row = menu.rows[menu.entries.iter().position(|e| e.action == Action::Close).expect("a close row")];
             assert_eq!(click(&mut d, Button::Left, (row[0] + 10.0, row[1] + 10.0)), Some(Command::Close(vec![8, 9])));
         }
     }
