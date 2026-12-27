@@ -1941,7 +1941,14 @@ fn search(lang: Lang, q: &str, s: &Settings) -> Vec<usize> {
     let mut hits = lucent_core::search::filter(all, q, |&i| {
         let r = &tb.rows[i];
         let sec = tb.secs[r.sec].title;
-        let mut v = vec![row_title(lang, i), row_title(Lang::En, i), sec.text(lang), sec.text(Lang::En)];
+        let mut v = vec![
+            row_title(lang, i),
+            row_title(Lang::En, i),
+            sec.text(lang),
+            sec.text(Lang::En),
+            tab_label(lang, r.tab).into(),
+            tab_label(Lang::En, r.tab).into(),
+        ];
         if let Some(h) = r.hint_key(s) {
             v.push(tr(lang, h).into());
             v.push(tr(Lang::En, h).into());
