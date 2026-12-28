@@ -445,6 +445,8 @@ pub fn setup_row(provider: &str) -> Option<usize> {
         "deepseek" => ("deepseek_api_key", ""),
         "glm" => ("glm_api_key", ""),
         "minimax" => ("minimax_api_key", ""),
+        "cursor" => ("cursor_api_key", ""),
+        "kimi" => ("kimi_api_key", ""),
         "stripe" => ("stripe_api_key", ""),
         "polar" => ("polar_access_token", ""),
         "dodo" => ("dodo_api_key", ""),
@@ -1913,11 +1915,11 @@ fn build() -> Table {
     b.sec(Raw("Lucent Obsidian"), None);
     b.row(K("report.title"), Some("report.rowHint"), Ctl::Actions(&[(K("report.open"), Cmd::Url(ISSUES_URL))]));
     b.row(Label::Bi("Soutenir ce fork", "Support this fork"), None, Ctl::Actions(&[(Raw("Buy Me a Coffee"), Cmd::Url(FORK_SUPPORT_URL))]));
-    b.row(Raw("Fork GitHub"), None, Ctl::Actions(&[(Raw("github.com/Cerbie77/Lucent-Obsidian"), Cmd::Url(FORK_GITHUB_URL))]));
+    b.row(Label::Bi("GitHub (fork)", "Fork GitHub"), None, Ctl::Actions(&[(Raw("github.com/Cerbie77/Lucent-Obsidian"), Cmd::Url(FORK_GITHUB_URL))]));
     b.row(K("settings.supportLabel"), Some("settings.supportHint"), Ctl::Actions(&[(Raw("Ko-fi (Ayoub-Yone)"), Cmd::Url(SUPPORT_URL))]));
     // The server holds every wallpaper seen in the Lucent video.
     b.row(Label::Discord, None, Ctl::Actions(&[(Raw("discord.gg/y2U57CQ5CC"), Cmd::Url(DISCORD_URL))]));
-    b.row(Raw("Original GitHub"), None, Ctl::Actions(&[(Raw("github.com/Ayoub-Yone/Lucent-Obsidian"), Cmd::Url(GITHUB_URL))]));
+    b.row(Label::Bi("GitHub d'origine", "Original GitHub"), None, Ctl::Actions(&[(Raw("github.com/Ayoub-Yone/Lucent-Obsidian"), Cmd::Url(GITHUB_URL))]));
     b.row(Label::Bi("Remerciements", "Special thanks"), None, Ctl::Info(|_| "Ayoub-Yone (original creator of Lucent Obsidian)".into(), Some((K("report.open"), Cmd::Url(GITHUB_URL)))));
     b.row(K("settings.thanks"), None, Ctl::Info(|_| BUG_REPORTERS.join(" · "), Some((K("report.open"), Cmd::Url(THANKS_URL)))));
     b.row(Native(Text::Credits), None, Ctl::Info(|_| "Orchard Core · BSD 3-Clause".into(), Some((K("report.open"), Cmd::Url(CREDITS_URL)))));
