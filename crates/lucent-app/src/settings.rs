@@ -366,6 +366,8 @@ enum Custom {
     LocalAi,
     /// Settings › Gaming: optional audio output device override while gaming.
     GameAudio,
+    /// Settings › Automations: context-aware profile rules list and quick templates.
+    Profiles,
     /// The bar's own colour (`looks::color_block`).
     BarColor,
     /// Settings › Wallpaper: which screen, and the pictures.
@@ -1652,6 +1654,7 @@ fn build() -> Table {
     b.row(Label::Bi("Suspendre le verre en direct sur les autres écrans", "Suspend live glass capture while gaming"), None, toggle!(game_suspend_glass));
     b.row(Label::Bi("Figer les animations ambiantes en jeu", "Freeze ambient animations in games"), None, toggle!(game_freeze_animations));
     b.row(Label::Bi("Résumé de fin de session de jeu", "Show session summary after exiting a game"), None, toggle!(game_session_summary));
+    b.row(Label::Bi("Mini-HUD capteurs dans l'encoche en jeu", "Show Gaming Mini-HUD in Dynamic Notch"), None, toggle!(game_mini_hud));
     b.row(
         Label::Bi("Délai de sortie du Mode jeu", "Game Mode leave grace"),
         None,
@@ -1995,6 +1998,9 @@ fn build() -> Table {
     );
     b.sec(K("settings.testing"), None);
     b.row(K("settings.resetHistory"), Some("settings.resetHistoryHint"), Ctl::Actions(&[(K("common.reset"), Cmd::ResetHistory)]));
+    b.sec(Label::Bi("Profils contextuels automatiques", "Context-aware profiles"), None);
+    b.row(Label::Bi("Activer les profils automatiques", "Enable automatic profile rules"), None, toggle!(auto_profiles_enabled));
+    b.row(Label::None, None, Ctl::Custom(Custom::Profiles));
     b.sec(Native(Text::Shortcuts), None);
     b.row(K("settings.winKeyMenu"), None, Ctl::Info(|_| "Win".into(), None));
     b.row(K("settings.searchHotkey"), None, Ctl::Info(|_| "Alt + Space".into(), None));
@@ -2988,7 +2994,7 @@ impl State {
                 FIELD_H + 12.0 + if found > 0.0 { found * 36.0 + 8.0 } else { 0.0 } + (n.div_ceil(GAME_COLS) as f32 * GAME_H).max(48.0)
                     + if c.data.get("games:hidden").as_u64().unwrap_or(0) > 0 { PILL_H + 10.0 } else { 0.0 }
             }
-            Custom::Recipes => FIELD_H + 12.0 + self.presets.len() as f32 * 38.0 + if self.preset_error { 24.0 } else { 0.0 } + RECIPES.len() as f32 * 62.0 + if self.confirm.is_some() { 74.0 } else { 0.0 },
+            Custom::Recipes => FIELD_H + 12.0 + PILL_H + 10.0 + self.presets.len() as f32 * 38.0 + if self.preset_error { 24.0 } else { 0.0 } + RECIPES.len() as f32 * 62.0 + if self.confirm.is_some() { 74.0 } else { 0.0 },
             Custom::Update => {
                 let v = c.data.get("update");
                 let notes = update_notes(v).len() as f32;
@@ -3008,6 +3014,7 @@ impl State {
             Custom::AiAccounts => AI_NOTE + lucent_core::providers::chat::CHAT_AIS.len() as f32 * AI_ROW,
             Custom::LocalAi => local_items(c.data.get("local-ai"), &s.local_ai_backend).iter().map(LocalItem::h).sum(),
             Custom::GameAudio => 32.0,
+            Custom::Profiles => PILL_H + 10.0 + s.profile_rules.len() as f32 * 38.0,
             Custom::Weather | Custom::Prayer => {
                 let mut h = 22.0 + FIELD_H;
                 if self.focus == Some(Focus::Place(k)) {
@@ -3882,6 +3889,69 @@ impl State {
                     p.changed = true;
                 }
             }
+            Custom::Profiles => {
+                let items = [
+                    (lucent_core::i18n::bi(lang, "+ Batterie Éco", "+ Battery Eco").to_string(), None, false),
+                    (lucent_core::i18n::bi(lang, "+ Bureau Nuit", "+ Night Desk").to_string(), None, false),
+                    (lucent_core::i18n::bi(lang, "+ Secteur Perf", "+ AC Perf").to_string(), None, false),
+                ];
+                if let Some(pick) = pills(ui, [r[0], r[1], r[2], PILL_H], &items, false) {
+                    let rule = match pick {
+                        0 => lucent_core::profiles::ProfileRule {
+                            name: "Battery Eco".into(),
+                            enabled: true,
+                            power: Some("battery".into()),
+                            power_plan: Some("balanced".into()),
+                            ..Default::default()
+                        },
+                        1 => lucent_core::profiles::ProfileRule {
+                            name: "Night Desk".into(),
+                            enabled: true,
+                            power: Some("ac".into()),
+                            min_monitors: Some(2),
+                            start_minute: Some(22 * 60),
+                            end_minute: Some(6 * 60),
+                            power_plan: Some("balanced".into()),
+                            ..Default::default()
+                        },
+                        _ => lucent_core::profiles::ProfileRule {
+                            name: "AC Performance".into(),
+                            enabled: true,
+                            power: Some("ac".into()),
+                            power_plan: Some("high".into()),
+                            ..Default::default()
+                        },
+                    };
+                    if !s.profile_rules.iter().any(|x| x.name == rule.name) {
+                        s.profile_rules.push(rule);
+                        p.changed = true;
+                    }
+                }
+                let mut py = r[1] + PILL_H + 10.0;
+                let mut remove_idx = None;
+                for (idx, rule) in s.profile_rules.iter_mut().enumerate() {
+                    let state_lbl = if rule.enabled { lucent_core::i18n::bi(lang, "Actif", "On") } else { lucent_core::i18n::bi(lang, "Inactif", "Off") };
+                    let del_lbl = lucent_core::i18n::bi(lang, "Suppr.", "Delete");
+                    let sw = pill_w(ui, state_lbl, false);
+                    let dw = pill_w(ui, del_lbl, false);
+                    let tw = (r[2] - sw - dw - 20.0).max(0.0);
+                    let plan = rule.power_plan.as_deref().unwrap_or("keep");
+                    let label = format!("{} ({plan})", rule.name);
+                    ui.label(&label, 12.0, 500, ui.at(r, 0.0, tw), tw, py + PILL_H / 2.0, Align::Start, t.text);
+                    if pills(ui, [ui.at(r, r[2] - dw - sw - 6.0, sw), py, sw, PILL_H], &[(state_lbl.into(), None, rule.enabled)], false).is_some() {
+                        rule.enabled = !rule.enabled;
+                        p.changed = true;
+                    }
+                    if pills(ui, [ui.at(r, r[2] - dw, dw), py, dw, PILL_H], &[(del_lbl.into(), None, false)], false).is_some() {
+                        remove_idx = Some(idx);
+                    }
+                    py += 38.0;
+                }
+                if let Some(idx) = remove_idx {
+                    s.profile_rules.remove(idx);
+                    p.changed = true;
+                }
+            }
             Custom::Screens => {
                 if !s.bars_per_screen || self.screens < 2 {
                     return;
@@ -3951,6 +4021,36 @@ impl State {
                     self.save_preset(s, p);
                 }
                 let mut top = r[1] + FIELD_H + 12.0;
+                let share_items = [
+                    (lucent_core::i18n::bi(lang, "Copier JSON", "Copy preset JSON").to_string(), None, false),
+                    (lucent_core::i18n::bi(lang, "Coller JSON", "Paste preset JSON").to_string(), None, false),
+                ];
+                match pills(ui, [r[0], top, r[2], PILL_H], &share_items, false) {
+                    Some(0) => {
+                        let cur_items = crate::widgets::layout(None, &s.disabled_modules);
+                        if let Ok(json) = crate::presets::export_bundle_json(s, &cur_items) {
+                            crate::overlay::set_clipboard_text(&json);
+                            self.preset_error = false;
+                        } else {
+                            self.preset_error = true;
+                        }
+                    }
+                    Some(1) => {
+                        if let Some(raw) = crate::overlay::clipboard_text() {
+                            if let Some(items) = crate::presets::import_bundle_json(&raw, s) {
+                                self.preset_error = false;
+                                p.changed = true;
+                                p.cmds.push(Do::Layout(items));
+                            } else {
+                                self.preset_error = true;
+                            }
+                        } else {
+                            self.preset_error = true;
+                        }
+                    }
+                    _ => {}
+                }
+                top += PILL_H + 10.0;
                 if self.preset_error {
                     ui.label(tr(lang, "common.error"), 12.0, 500, r[0], r[2], top + 6.0, Align::Start, t.text);
                     top += 24.0;

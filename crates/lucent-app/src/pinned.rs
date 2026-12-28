@@ -1092,6 +1092,27 @@ impl Pinned {
                     end -= BATT_W;
                     battery(ui, ui.at(r, end, BATT_W), cy);
                 }
+                if cx.settings.game_mini_hud && lucent_core::win32::dock::gaming() {
+                    if let Some(tel) = cx.data.telemetry.back() {
+                        let mut parts = Vec::new();
+                        if let Some(t) = tel["cpuTempC"].as_f64() {
+                            parts.push(format!("C{:.0}°", t));
+                        }
+                        if let Some(t) = tel["gpuTempC"].as_f64() {
+                            parts.push(format!("G{:.0}°", t));
+                        }
+                        if let Some(w) = tel["gpuPowerW"].as_f64() {
+                            parts.push(format!("{:.0}W", w));
+                        }
+                        if !parts.is_empty() {
+                            let hud = parts.join(" ");
+                            let hw = ui.measure(&hud, 10.5, 600).ceil() + 10.0;
+                            end -= hw;
+                            extra_w += hw;
+                            ui.label_ltr(&hud, 10.5, 600, ui.at(r, end, hw), hw, cy, Align::Center, crate::widgets::ui::GREEN);
+                        }
+                    }
+                }
                 if let Some(t) = &time {
                     // Beside a track the pill grows by the time; with none it takes the empty start.
                     let off = if has_media { end - time_w } else { 14.0 };

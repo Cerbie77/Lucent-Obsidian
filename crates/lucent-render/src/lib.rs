@@ -135,6 +135,17 @@ struct BlurU {
     _pad: [f32; 2],
 }
 
+/// Sets an optional HDR soft-shoulder highlight knee (`0.0` = SDR/off, `0.0..=1.0` = active HDR display).
+static HDR_KNEE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_hdr_knee(knee: f32) {
+    HDR_KNEE.store(knee.clamp(0.0, 1.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn hdr_knee() -> f32 {
+    f32::from_bits(HDR_KNEE.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct CompU {
@@ -868,7 +879,7 @@ impl GlassRenderer {
             tint: [f.tint_rgb[0], f.tint_rgb[1], f.tint_rgb[2], f.tint],
             body: [look.body[0], look.body[1], look.body[2], f.pure],
             body_end: look.body_end.map_or([0.0; 4], |[r, g, b]| [r, g, b, 1.0 + look.body_shift.clamp(-0.5, 0.5)]),
-            amb: [[a[0][0], a[0][1], a[0][2], 0.0], [a[1][0], a[1][1], a[1][2], f.pure_light], [a[2][0], a[2][1], a[2][2], 0.0]],
+            amb: [[a[0][0], a[0][1], a[0][2], 0.0], [a[1][0], a[1][1], a[1][2], f.pure_light], [a[2][0], a[2][1], a[2][2], hdr_knee()]],
             p0: [look.radius * dpr, dpr, f.refraction * dpr, f.clarity],
             p1: [f.rim, f.vibrancy, look.lum.max(0.0), hover.active * look.bulge],
             p2: [(hover.x + look.pad) * dpr, hover.y, hover.vel, hover.radius * dpr],

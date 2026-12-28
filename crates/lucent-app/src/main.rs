@@ -1493,6 +1493,8 @@ struct App {
     game_prev_audio_device: Option<String>,
     /// Current Game Mode session start time and foreground app name.
     game_started_at: Option<(Instant, String)>,
+    /// Name of the last matched context-aware profile rule (prevents redundant switches).
+    active_profile_rule: Option<String>,
     /// The notch is shown over the game in front: what it shows is read.
     notch_over: bool,
     /// Screens with a fullscreen video in front: the dynamic notch hides there.
@@ -4093,7 +4095,35 @@ impl App {
     /// Day turned to night, or Windows' mode or accent changed: the look follows (never in front of a game: the theme
     /// can restart the glass capture). Not an undo step.
     fn follow_look_now(&mut self, event_loop: &ActiveEventLoop) {
-        if self.gaming.is_some() || (self.settings.auto_theme == "off" && !self.settings.accent_windows && self.settings.bar_follow == "off") {
+        if self.gaming.is_some() {
+            return;
+        }
+        if self.settings.auto_profiles_enabled && !self.settings.profile_rules.is_empty() {
+            use chrono::Timelike;
+            let now = chrono::Local::now();
+            let mut status = windows::Win32::System::Power::SYSTEM_POWER_STATUS::default();
+            let on_battery = unsafe { windows::Win32::System::Power::GetSystemPowerStatus(&mut status) }.is_ok() && status.ACLineStatus == 0;
+            let mons = lucent_core::diagnostics::monitors();
+            let primary_width = mons.iter().find(|m| m["primary"].as_bool() == Some(true)).and_then(|m| m["rect"][2].as_u64()).unwrap_or(0) as u32;
+            let ctx = lucent_core::profiles::ProfileContext {
+                on_battery,
+                monitor_count: mons.len() as u32,
+                primary_width,
+                foreground_exe: String::new(),
+                minute_of_day: (now.hour() * 60 + now.minute()) as u16,
+            };
+            let matched = lucent_core::profiles::select_profile(&self.settings.profile_rules, &ctx);
+            let name = matched.map(|r| r.name.clone());
+            if name != self.active_profile_rule {
+                self.active_profile_rule = name;
+                if let Some(plan) = matched.and_then(|r| r.power_plan.as_deref()) {
+                    if let Some(guid) = lucent_core::win32::power::resolve_power_plan(plan) {
+                        let _ = lucent_core::win32::power::set_power_plan(&guid);
+                    }
+                }
+            }
+        }
+        if self.settings.auto_theme == "off" && !self.settings.accent_windows && self.settings.bar_follow == "off" {
             return;
         }
         let s = self.synced_look(self.settings.clone());
@@ -6192,6 +6222,8 @@ fn main() {
     lucent_core::win32::desktop_icons::set_double_click_enabled(settings.desktop_double_click_icons);
     apps_enum::set_separate_browser_profiles(settings.separate_browser_profiles);
     lucent_core::win32::dock::set_game_lists(&settings.game_include_exes, &settings.game_exclude_exes);
+    let (hdr_on, _) = lucent_core::diagnostics::primary_hdr_info();
+    lucent_render::set_hdr_knee(if hdr_on { 0.35 } else { 0.0 });
     if let Some(theme) = &options.theme {
         settings.theme = theme.clone();
     }
@@ -6327,6 +6359,7 @@ fn main() {
         game_prev_power_plan: None,
         game_prev_audio_device: None,
         game_started_at: None,
+        active_profile_rule: None,
         notch_over: false,
         video_screens: Vec::new(),
         boosted: Default::default(),

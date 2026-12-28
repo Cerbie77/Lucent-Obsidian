@@ -489,6 +489,12 @@ pub struct Settings {
     pub game_include_exes: String,
     /// Comma-separated executable names to never treat as games.
     pub game_exclude_exes: String,
+    /// Show a compact live CPU/GPU telemetry mini-HUD inside the closed Dynamic Notch while gaming.
+    pub game_mini_hud: bool,
+    /// Automatically evaluate `profile_rules` to switch power plans/presets by context.
+    pub auto_profiles_enabled: bool,
+    /// User-configured context-aware profile rules.
+    pub profile_rules: Vec<crate::profiles::ProfileRule>,
     /// « Changer l'icône… »: dock apps drawn with the user's own picture (app id -> `widget_media` file name).
     pub app_icons: std::collections::BTreeMap<String, String>,
     /// « Pack d'icônes »: every app icon redrawn in one style (`ui::iconpack::PACKS`); « original » leaves them alone.
@@ -736,6 +742,9 @@ impl Default for Settings {
             game_audio_device_name: String::new(),
             game_include_exes: String::new(),
             game_exclude_exes: String::new(),
+            game_mini_hud: false,
+            auto_profiles_enabled: false,
+            profile_rules: Vec::new(),
             quick_toggles: ["wifi", "bluetooth", "hotspot", "focus"].map(String::from).to_vec(),
             widget_options: std::collections::BTreeMap::new(),
             volume_step: 2.0,

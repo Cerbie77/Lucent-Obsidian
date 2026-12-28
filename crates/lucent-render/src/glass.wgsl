@@ -475,7 +475,13 @@ fn fs_composite(v: VsOut) -> @location(0) vec4f {
         let a = line * (0.18 + 0.12 * top) * op;
         return vec4f(vec3f(a), a);
     }
-    let bodyCol = clamp(col, vec3f(0.0), vec3f(1.0));
+    var outCol = col;
+    if (cu.amb2.w > 0.001) {
+        // Soft-shoulder knee on HDR displays so bright desktop patches never wash out OLED/HDR glass.
+        let k = cu.amb2.w;
+        outCol = outCol / (vec3f(1.0) + max(outCol - vec3f(0.5), vec3f(0.0)) * k);
+    }
+    let bodyCol = clamp(outCol, vec3f(0.0), vec3f(1.0));
     if (d <= -1.0 * dpr) {
         return op * vec4f(bodyCol, 1.0) + vec4f(vec3f(0.0), under * shade);
     }
