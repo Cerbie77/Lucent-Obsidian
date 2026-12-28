@@ -1825,6 +1825,42 @@ impl Dock {
                     })
                     .collect();
                 l = layout::dock_with_gap(&self.size, start_w, self.settings.start_slot as usize, &expanded, empty_w, self.rtl(), icon_gap);
+            } else if !self.rtl() && matches!(self.settings.tray_edge.as_str(), "left" | "right") {
+                if let Some(tray_idx) = self.widgets.items.iter().position(|it| it.widget == "hidden-tray") {
+                    let node = Node::Widget(tray_idx);
+                    if let Some(tray_placed) = l.items.iter().find(|p| p.node == node).copied() {
+                        let gap = (self.window.0 - l.width) * 0.5;
+                        let pad = 1.0 + self.size.pad_x;
+                        let left_others: Vec<Node> = l.items.iter().filter(|p| p.node != node && p.x < tray_placed.x).map(|p| p.node).collect();
+                        let right_clear = !l.items.iter().any(|p| p.node != node && p.node != Node::Desktop && p.x > tray_placed.x);
+                        if self.settings.tray_edge == "left" && (left_others.is_empty() || left_others == [Node::Start]) {
+                            for p in &mut l.items {
+                                p.x += gap;
+                            }
+                            if let Some(t) = l.items.iter_mut().find(|p| p.node == node) {
+                                t.x = pad;
+                            }
+                            if left_others == [Node::Start] {
+                                if let Some(st) = l.items.iter_mut().find(|p| p.node == Node::Start) {
+                                    st.x = pad + tray_placed.w + self.size.gap;
+                                }
+                            }
+                            l.width = self.window.0;
+                        } else if self.settings.tray_edge == "right" && right_clear {
+                            for p in &mut l.items {
+                                p.x += gap;
+                            }
+                            let desk_w = l.items.iter().find(|p| p.node == Node::Desktop).map_or(0.0, |p| p.w + 2.0);
+                            if let Some(d) = l.items.iter_mut().find(|p| p.node == Node::Desktop) {
+                                d.x = self.window.0 - pad - d.w;
+                            }
+                            if let Some(t) = l.items.iter_mut().find(|p| p.node == node) {
+                                t.x = self.window.0 - pad - desk_w - t.w;
+                            }
+                            l.width = self.window.0;
+                        }
+                    }
+                }
             }
         }
         self.views = [None, None];

@@ -108,7 +108,7 @@ impl Dock {
         if !in_capsule(pill, self.radius(), p) || self.pin_destination(p).is_some() {
             return None;
         }
-        let zone = 56.0_f32;
+        let zone = if self.side() { 56.0_f32 } else { (pill[2] * 0.12).clamp(56.0, 220.0) };
         if self.side() {
             if p.1 <= pill[1] + zone {
                 Some("left")
