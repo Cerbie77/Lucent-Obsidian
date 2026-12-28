@@ -2621,7 +2621,8 @@ impl Dock {
             // Smoke, so the light of the glass reads over a bright desktop too.
             Quad::new(r[0], r[1], r[2], r[3], [0.0, 0.0, 0.0, 0.36])
         } else {
-            Quad::new(r[0], r[1], r[2], r[3], if hover { t.card_hover } else { t.card }).border(1.0, t.track)
+            let base = Quad::new(r[0], r[1], r[2], r[3], if hover { t.card_hover } else { t.card });
+            if self.settings.show_start_rim { base.border(1.0, t.track) } else { base }
         };
         let mut base = base.radius(radius).opacity(a);
         if self.widgets.menu_open() {
@@ -2647,11 +2648,13 @@ impl Dock {
             let face = |q: Quad| q.radius(radius).opacity(a);
             p.quad(face(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).media(0.0, stone_uv(r[2] / r[3].max(1.0)))));
             // The polished face: a soft box's reflection cut along the diagonal, and a bevel lit from the top left.
-            let w = |a| [1.0, 1.0, 1.0, a];
-            p.quad(face(Quad::new(r[0], r[1], r[2], r[3], w(0.0)).ramp(2.0, [0.0, 0.5, 0.51], [w(if hover { 0.2 } else { 0.13 }), w(if hover { 0.1 } else { 0.05 }), w(if hover { 0.04 } else { 0.0 })]).border_ramp(1.0, [w(0.42), w(0.12), w(0.26)])));
-            if let Some(layer) = self.icons.peek(&widgets::brand::capsule_key(widgets::brand::GLASS_RIMS[rim])).filter(|_| glass) {
-                for (q, uv, clip) in rim_slices(r, p.s) {
-                    p.quad(Quad { uv, ..Quad::new(q[0], q[1], q[2], q[3], [0.0; 4]).icon(layer).opacity(a) }.clipped(clip));
+            if self.settings.show_start_rim {
+                let w = |a| [1.0, 1.0, 1.0, a];
+                p.quad(face(Quad::new(r[0], r[1], r[2], r[3], w(0.0)).ramp(2.0, [0.0, 0.5, 0.51], [w(if hover { 0.2 } else { 0.13 }), w(if hover { 0.1 } else { 0.05 }), w(if hover { 0.04 } else { 0.0 })]).border_ramp(1.0, [w(0.42), w(0.12), w(0.26)])));
+                if let Some(layer) = self.icons.peek(&widgets::brand::capsule_key(widgets::brand::GLASS_RIMS[rim])).filter(|_| glass) {
+                    for (q, uv, clip) in rim_slices(r, p.s) {
+                        p.quad(Quad { uv, ..Quad::new(q[0], q[1], q[2], q[3], [0.0; 4]).icon(layer).opacity(a) }.clipped(clip));
+                    }
                 }
             }
             if self.widgets.menu_open() {
@@ -2693,7 +2696,7 @@ impl Dock {
             let press = if self.pressed(&key) { 0.92 } else { 1.0 };
             let mut quads = Vec::new();
             // A grown icon needs no tile behind it.
-            if (hovered == Some(&key) && mo.scale < 1.02) || dragged == Some(i) {
+            if (self.settings.show_icon_hover && hovered == Some(&key) && mo.scale < 1.02) || dragged == Some(i) {
                 quads.push(Quad::new(r[0], r[1], r[2], r[3], t.card_hover).radius(12.0).scaled(press).opacity(a));
             }
             let size = layout::app_icon(&self.size) * mo.scale * press;
@@ -2706,7 +2709,7 @@ impl Dock {
             let glyph_alpha = if self.attention_apps.contains(&app.id) { a * attention_opacity } else { a };
             let icon = Quad::new(icx - size / 2.0, icy - size / 2.0, size, size, [0.0; 4]).opacity(glyph_alpha * if all_min && self.settings.dim_minimized { self.settings.minimized_opacity as f32 } else { 1.0 });
             let layers = self.icons.peek(&app.icon_key);
-            if let Some(layer) = layers {
+            if let Some(layer) = layers.filter(|_| self.settings.show_icon_shadow) {
                 let drop = (size * 0.045).max(1.0);
                 let mut shade = Quad::new(icx - size / 2.0, icy - size / 2.0 + drop, size, size, [0.0, 0.0, 0.0, 0.34]).icon_shadow(layer);
                 shade.shape[3] = icon.shape[3];
@@ -2723,7 +2726,7 @@ impl Dock {
                 // Just under the icon, which reaches past the tile's own bottom line on a big bar, and further once grown.
                 let below = (layout::app_icon(&self.size) / 2.0).max(icy - pill_cy + size / 2.0);
                 let (dx, dy) = (slot_cx - dw / 2.0, (r[1] + r[3] - 5.0).max((pill_cy + below + 1.0).min(pill[1] + pill[3] - 4.0)));
-                if app.is_active {
+                if app.is_active && self.settings.show_active_glow {
                     quads.push(Quad::new(dx, dy, dw, 3.0, with_alpha(t.accent, 0.45)).radius(1.5).soft(3.0).opacity(a));
                 }
                 quads.push(Quad::new(dx, dy, dw, 3.0, color).radius(1.5).opacity(a));

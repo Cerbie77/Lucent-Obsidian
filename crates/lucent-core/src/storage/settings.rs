@@ -532,6 +532,14 @@ pub struct Settings {
     pub icon_magnify: bool,
     /// They grow without pushing their neighbours aside.
     pub icon_magnify_in_place: bool,
+    /// Show the rounded highlight box behind hovered dock app icons.
+    pub show_icon_hover: bool,
+    /// Show the Start button rim/border highlight on glass and solid themes.
+    pub show_start_rim: bool,
+    /// Show the subtle offset drop shadow behind dock app icons.
+    pub show_icon_shadow: bool,
+    /// Show the accent glow on the focused app's running indicator.
+    pub show_active_glow: bool,
     /// An app whose windows are all minimized has its dock icon faded to `minimized_opacity`.
     pub dim_minimized: bool,
     /// 0.2..=1.0, clamped on load.
@@ -765,6 +773,10 @@ impl Default for Settings {
             glass_bulge: true,
             icon_magnify: true,
             icon_magnify_in_place: false,
+            show_icon_hover: true,
+            show_start_rim: true,
+            show_icon_shadow: true,
+            show_active_glow: true,
             dim_minimized: true,
             minimized_opacity: DEFAULT_MINIMIZED_OPACITY,
             capture_visible: false,

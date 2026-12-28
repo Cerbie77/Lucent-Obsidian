@@ -1599,6 +1599,10 @@ fn build() -> Table {
     b.row(K("sysmenu.bulge"), Some("sysmenu.bulgeHint"), toggle!(glass_bulge));
     b.row(K("settings.iconMagnify"), Some("settings.iconMagnifyHint"), toggle!(icon_magnify));
     b.row(K("settings.iconMagnifyInPlace"), Some("settings.iconMagnifyInPlaceHint"), toggle!(icon_magnify_in_place)).show = |s| s.icon_magnify;
+    b.row(Label::Bi("Surbrillance au survol des icônes", "Icon hover highlight box"), None, toggle!(show_icon_hover));
+    b.row(Label::Bi("Bordure / reflet du bouton Démarrer", "Start button rim / border highlight"), None, toggle!(show_start_rim));
+    b.row(Label::Bi("Ombre portée des icônes", "App icon drop shadow"), None, toggle!(show_icon_shadow));
+    b.row(Label::Bi("Halo de l'indicateur d'app active", "Focused indicator glow"), None, toggle!(show_active_glow));
     b.row(K("settings.dimMinimized"), Some("settings.dimMinimizedHint"), toggle!(dim_minimized));
     b.row(K("settings.minimizedOpacity"), None, Ctl::Slider { get: |s| s.minimized_opacity, set: |s, v| s.minimized_opacity = v, min: 0.2, max: 1.0, step: 0.04, fmt: pct }).show = |s| s.dim_minimized;
     b.row(K("sysmenu.clear"), Some("settings.clearHint"), toggle!(clear_mode));
@@ -1873,8 +1877,6 @@ fn build() -> Table {
     b.sec(K("aichat.keys"), None);
     b.row(K("account.gemini.chatKey"), None, Ctl::Secret("gemini_api_key"));
     b.row(K("account.deepseek.openrouter"), None, Ctl::Secret("openrouter_api_key"));
-    b.row(Label::Bi("Clé Admin Cursor (Team)", "Cursor Team Admin key"), None, Ctl::Secret("cursor_api_key"));
-    b.row(Label::Bi("Clé API Kimi (Moonshot)", "Kimi API key (Moonshot)"), None, Ctl::Secret("kimi_api_key"));
     b.sec(K("local.title"), Some("local.desc"));
     b.row(
         Label::Bi("Serveur IA local", "Local AI server"),
@@ -1913,6 +1915,8 @@ fn build() -> Table {
     b.tab = Tab::Accounts;
     b.sec(K("settings.aiLimits"), Some("settings.keysNotice"));
     b.row(K("settings.localCli"), Some("settings.localCliHint"), toggle!(providers.use_local_cli_credentials));
+    b.row(Label::Bi("Clé Admin Cursor (suivi équipe uniquement)", "Cursor Team Admin key (usage only)"), None, Ctl::Secret("cursor_api_key"));
+    b.row(Label::Bi("Clé API Kimi / Moonshot (solde uniquement)", "Kimi / Moonshot API key (balance only)"), None, Ctl::Secret("kimi_api_key"));
     for (name, fields, note) in AI_ACCOUNTS {
         b.sec(Raw(name), note);
         if let Some(button) = sign_in_button(name) {
