@@ -5634,6 +5634,9 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let now = Instant::now();
+        if lucent_core::win32::power::poll_sleep() {
+            let _ = lucent_core::win32::power::run(lucent_core::win32::power::PowerAction::Sleep);
+        }
         if let Some((is_restart, secs)) = lucent_core::win32::power::poll_warning() {
             let mins = secs.div_ceil(60);
             let (title, sub) = if is_restart {

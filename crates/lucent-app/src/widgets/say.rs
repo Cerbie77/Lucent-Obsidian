@@ -392,6 +392,14 @@ fn power_timer(q: &str, lang: Lang) -> Option<Say> {
             }
         }
     }
+    for prefix in ["sleep in ", "veille dans "] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            if let Some(mins) = parse_mins(rest) {
+                let title = bi(lang, "Veille dans {n} min", "Sleep in {n} min").replace("{n}", &mins.to_string());
+                return Some(Say { title, act: Act::Power(PowerAction::SleepIn(mins)), confirm: false });
+            }
+        }
+    }
     None
 }
 
@@ -780,6 +788,9 @@ mod tests {
         let r = says("restart in 15", Lang::En);
         assert_eq!(r[0].act, Act::Power(PowerAction::RestartIn(15)));
         assert!(r[0].confirm);
+        let sl = says("sleep in 20 min", Lang::En);
+        assert_eq!(sl[0].act, Act::Power(PowerAction::SleepIn(20)));
+        assert!(!sl[0].confirm);
         let c = says("cancel timer", Lang::En);
         assert_eq!(c[0].act, Act::Power(PowerAction::CancelShutdown));
         assert!(!c[0].confirm);

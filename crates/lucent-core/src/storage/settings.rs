@@ -369,6 +369,10 @@ pub struct Settings {
     pub local_ai_url: String,
     /// Smart model routing mode in AI chat: "off" | "quality" | "local".
     pub smart_route_mode: String,
+    /// Include beta / pre-release GitHub releases when checking for updates.
+    pub update_prerelease: bool,
+    /// Horizontal spacing scale for bar content (60 ..= 140 %), useful on full-width bars.
+    pub dock_width_scale: f64,
     /// Widgets on the bar cannot be dragged, resized, pulled off or removed.
     pub lock_widgets: bool,
     /// The bar's ends, inner rim and Start button cannot be dragged to resize it (Settings still can).
@@ -644,6 +648,8 @@ impl Default for Settings {
             local_ai_backend: "ollama".into(),
             local_ai_url: String::new(),
             smart_route_mode: "off".into(),
+            update_prerelease: false,
+            dock_width_scale: 100.0,
             lock_widgets: false,
             lock_bar_size: false,
             font: "Inter".into(),

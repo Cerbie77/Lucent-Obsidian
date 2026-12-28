@@ -161,6 +161,7 @@ pub const AI_PROVIDERS: &[AiProvider] = &[
     AiProvider { id: "glm", name: "GLM", login: None, manual_secrets: &["glm_api_key"], usage: Usage::Builtin },
     AiProvider { id: "minimax", name: "MiniMax", login: None, manual_secrets: &["minimax_api_key"], usage: Usage::Builtin },
     AiProvider { id: "cursor", name: "Cursor", login: None, manual_secrets: &["cursor_api_key"], usage: Usage::Builtin },
+    AiProvider { id: "kimi", name: "Kimi", login: None, manual_secrets: &["kimi_api_key"], usage: Usage::Builtin },
 ];
 
 pub fn ai(id: &str) -> Option<&'static AiProvider> {
@@ -195,6 +196,55 @@ pub fn parse_cursor_spend(v: &Value) -> Value {
         "members": members.len(),
         "tiers": tiers,
     })
+}
+
+/// Parses Moonshot AI (Kimi) `GET /v1/users/me/balance` response. Pure.
+pub fn parse_kimi_balance(v: &Value) -> Result<Value, String> {
+    if let Some(code) = v.get("code").and_then(Value::as_i64).filter(|c| *c != 0) {
+        return Err(format!("Kimi API error {code}"));
+    }
+    let data = v.get("data").ok_or_else(|| "invalid Kimi balance response".to_string())?;
+    let avail = data.get("available_balance").and_then(Value::as_f64).unwrap_or(0.0);
+    let cash = data.get("cash_balance").and_then(Value::as_f64).unwrap_or(0.0);
+    let voucher = data.get("voucher_balance").and_then(Value::as_f64).unwrap_or(0.0);
+    Ok(json!({
+        "provider": "Kimi",
+        "plan": Value::Null,
+        "availableBalance": avail,
+        "cashBalance": cash,
+        "voucherBalance": voucher,
+        "tiers": [
+            { "label": "Balance", "value": format!("${avail:.2}") },
+        ],
+    }))
+}
+
+/// Fetches Kimi (Moonshot AI) account balance using `GET https://api.moonshot.ai/v1/users/me/balance`.
+pub async fn kimi_usage(key: &str) -> Result<Value, String> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return Err("Kimi API key is empty".into());
+    }
+    static KIMI_CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
+        reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(20))
+            .build()
+            .map_err(|e| e.to_string())
+    });
+    let resp = KIMI_CLIENT
+        .clone()?
+        .get("https://api.moonshot.ai/v1/users/me/balance")
+        .bearer_auth(trimmed)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("Kimi API HTTP {}", status.as_u16()));
+    }
+    let body: Value = resp.json().await.map_err(|e| e.to_string())?;
+    parse_kimi_balance(&body)
 }
 
 /// Fetches Cursor Team/Enterprise spend using an official Admin API key (`https://api.cursor.com`).
@@ -900,6 +950,19 @@ mod tests {
         assert_eq!(out["members"], 2);
         assert_eq!(out["spendCents"], 2000.0);
         assert_eq!(out["tiers"][0]["value"], "$20.00");
+    }
+
+    #[test]
+    fn kimi_balance_response_is_parsed() {
+        let sample = json!({
+            "code": 0,
+            "data": { "available_balance": 49.5, "voucher_balance": 40.0, "cash_balance": 9.5 }
+        });
+        let out = parse_kimi_balance(&sample).unwrap();
+        assert_eq!(out["provider"], "Kimi");
+        assert_eq!(out["availableBalance"], 49.5);
+        assert_eq!(out["tiers"][0]["value"], "$49.50");
+        assert!(parse_kimi_balance(&json!({ "code": 1 })).is_err());
     }
 
     #[test]

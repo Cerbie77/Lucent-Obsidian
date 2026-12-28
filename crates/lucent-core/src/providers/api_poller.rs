@@ -22,7 +22,7 @@ use crate::storage::secrets;
 use crate::storage::settings::Settings;
 
 pub const PROVIDERS: &[&str] = &[
-    "claude", "chatgpt", "gemini", "antigravity", "grok", "deepseek", "glm", "minimax", "stripe", "polar", "dodo", "datafast", "gmail", "x",
+    "claude", "chatgpt", "gemini", "antigravity", "grok", "deepseek", "glm", "minimax", "cursor", "kimi", "stripe", "polar", "dodo", "datafast", "gmail", "x",
     "youtube", "instagram", "tiktok", "github", "leetcode", "api_counter", "weather", "calendar", "prayer",
 ];
 
@@ -533,6 +533,20 @@ fn parse_minimax_usage(v: &Value) -> R<Value> {
         return Err("MiniMax response has no active quota window".into());
     }
     Ok(json!({ "provider": "MiniMax", "plan": Value::Null, "tiers": tiers }))
+}
+
+async fn fetch_cursor(ctx: &Ctx) -> R<Outcome> {
+    let Some(key) = ctx.secret("cursor_api_key") else {
+        return Ok(Outcome::Unconfigured("Add a Cursor Team Admin key in Settings › AI Chat".into()));
+    };
+    accounts::cursor_usage(&key).await.map(Outcome::Data)
+}
+
+async fn fetch_kimi(ctx: &Ctx) -> R<Outcome> {
+    let Some(key) = ctx.secret("kimi_api_key") else {
+        return Ok(Outcome::Unconfigured("Add a Kimi API key in Settings › AI Chat".into()));
+    };
+    accounts::kimi_usage(&key).await.map(Outcome::Data)
 }
 
 async fn fetch_minimax(ctx: &Ctx) -> R<Outcome> {
@@ -1415,6 +1429,8 @@ async fn fetch_one(ctx: &Ctx, id: &str) -> R<Outcome> {
                 "deepseek" => fetch_deepseek(ctx).await,
                 "glm" => fetch_glm(ctx).await,
                 "minimax" => fetch_minimax(ctx).await,
+                "cursor" => fetch_cursor(ctx).await,
+                "kimi" => fetch_kimi(ctx).await,
                 other => Err(format!("no usage flow for '{other}'")),
             },
         };

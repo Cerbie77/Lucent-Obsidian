@@ -14,18 +14,22 @@ use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 /// Tracks a pending scheduled shutdown/restart timer: `(is_restart, deadline, warned_mask)`.
 /// `warned_mask`: bit 0 = 5-minute warning emitted, bit 1 = 1-minute warning emitted.
 static SCHEDULED: Mutex<Option<(bool, Instant, u8)>> = Mutex::new(None);
+/// Tracks a pending scheduled sleep timer deadline.
+static SLEEP_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerAction {
     Lock,
     Sleep,
+    /// Schedule sleep after `minutes`.
+    SleepIn(u32),
     Restart,
     Shutdown,
     /// Schedule a shutdown after `minutes` (`shutdown.exe /s /t <secs>`).
     ShutdownIn(u32),
     /// Schedule a restart after `minutes` (`shutdown.exe /r /t <secs>`).
     RestartIn(u32),
-    /// Cancel a pending scheduled shutdown or restart (`shutdown.exe /a`).
+    /// Cancel a pending scheduled shutdown, restart, or sleep timer.
     CancelShutdown,
 }
 
@@ -39,6 +43,9 @@ impl PowerAction {
             "shutdown-15" => Some(PowerAction::ShutdownIn(15)),
             "shutdown-30" => Some(PowerAction::ShutdownIn(30)),
             "shutdown-60" => Some(PowerAction::ShutdownIn(60)),
+            "sleep-15" => Some(PowerAction::SleepIn(15)),
+            "sleep-30" => Some(PowerAction::SleepIn(30)),
+            "sleep-60" => Some(PowerAction::SleepIn(60)),
             "restart-15" => Some(PowerAction::RestartIn(15)),
             "restart-30" => Some(PowerAction::RestartIn(30)),
             "restart-60" => Some(PowerAction::RestartIn(60)),
@@ -56,7 +63,7 @@ impl PowerAction {
             PowerAction::ShutdownIn(mins) => Some(vec!["/s".into(), "/t".into(), mins.saturating_mul(60).to_string()]),
             PowerAction::RestartIn(mins) => Some(vec!["/r".into(), "/t".into(), mins.saturating_mul(60).to_string()]),
             PowerAction::CancelShutdown => Some(vec!["/a".into()]),
-            PowerAction::Lock | PowerAction::Sleep => None,
+            PowerAction::Lock | PowerAction::Sleep | PowerAction::SleepIn(_) => None,
         }
     }
 }
@@ -94,6 +101,17 @@ pub fn poll_warning() -> Option<(bool, u64)> {
     None
 }
 
+/// Returns true once when a scheduled `SleepIn` deadline has been reached.
+pub fn poll_sleep() -> bool {
+    let mut guard = SLEEP_AT.lock();
+    let Some(deadline) = *guard else { return false };
+    if Instant::now() >= deadline {
+        *guard = None;
+        return true;
+    }
+    false
+}
+
 fn note_scheduled(action: PowerAction) {
     let mut guard = SCHEDULED.lock();
     match action {
@@ -103,8 +121,12 @@ fn note_scheduled(action: PowerAction) {
         PowerAction::RestartIn(mins) => {
             *guard = Some((true, Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60)), 0));
         }
+        PowerAction::SleepIn(mins) => {
+            *SLEEP_AT.lock() = Some(Instant::now() + Duration::from_secs(u64::from(mins).saturating_mul(60)));
+        }
         PowerAction::CancelShutdown | PowerAction::Shutdown | PowerAction::Restart => {
             *guard = None;
+            *SLEEP_AT.lock() = None;
         }
         PowerAction::Lock | PowerAction::Sleep => {}
     }
@@ -135,6 +157,10 @@ pub fn run(action: PowerAction) -> Result<(), String> {
     unsafe {
         match action {
             PowerAction::Lock => LockWorkStation().map_err(|e| e.to_string()),
+            PowerAction::SleepIn(_) => {
+                note_scheduled(action);
+                Ok(())
+            }
             // Sleep (not hibernate), wake events allowed.
             _ => {
                 if SetSuspendState(false, false, false) {

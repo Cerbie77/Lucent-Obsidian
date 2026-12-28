@@ -13,6 +13,8 @@ use serde_json::Value;
 
 /// The manifest: an asset of the latest GitHub release on this fork.
 pub const FEED: &str = "https://github.com/Cerbie77/Lucent-Obsidian/releases/latest/download/latest.json";
+/// GitHub Releases API endpoint used when the user opts into beta / pre-release updates.
+pub const RELEASES_API: &str = "https://api.github.com/repos/Cerbie77/Lucent-Obsidian/releases?per_page=10";
 const DEFAULT_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE2RjUyMjkzQTVGQ0JCQjEKUldTeHUveWxreUwxcG9sVElUNmU3dUwvL2x0UjU2bS94Z2xKNlQxOXpYL051Y1pjZUw1blZpNXcK";
 /// Minisign public key (base64 of `.pub`). Override at build time with `LUCENT_UPDATE_PUBKEY`
 /// so fork releases verify against the fork's own signing key.
@@ -144,6 +146,66 @@ pub async fn check(current: &str) -> Result<Option<Release>, CheckError> {
         std::fs::read_to_string(&feed).map_err(|e| CheckError::Failed(format!("{feed}: {e}")))?
     };
     let r = parse(&text).map_err(CheckError::Failed)?;
+    Ok(newer(current, &r.version).then_some(r))
+}
+
+/// Finds the first non-draft release containing a `latest.json` asset URL. Pure.
+pub fn find_latest_json_url(releases_json: &str) -> Option<String> {
+    let list: Value = serde_json::from_str(releases_json).ok()?;
+    for rel in list.as_array()? {
+        if rel.get("draft").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        if let Some(assets) = rel.get("assets").and_then(Value::as_array) {
+            for asset in assets {
+                if asset.get("name").and_then(Value::as_str) == Some("latest.json") {
+                    if let Some(url) = asset.get("browser_download_url").and_then(Value::as_str) {
+                        if url.starts_with("https://") {
+                            return Some(url.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Checks for updates using either stable `latest` or the newest release including pre-releases.
+pub async fn check_with_channel(current: &str, prerelease: bool) -> Result<Option<Release>, CheckError> {
+    if !prerelease || custom_feed() {
+        return check(current).await;
+    }
+    let c = client().map_err(CheckError::Failed)?;
+    let resp = c
+        .get(RELEASES_API)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| CheckError::Failed(e.to_string()))?;
+    if resp.status().as_u16() == 404 {
+        return Err(CheckError::NoRelease);
+    }
+    let list_text = resp
+        .error_for_status()
+        .map_err(|e| CheckError::Failed(e.to_string()))?
+        .text()
+        .await
+        .map_err(|e| CheckError::Failed(e.to_string()))?;
+    let Some(manifest_url) = find_latest_json_url(&list_text) else {
+        return Err(CheckError::NoRelease);
+    };
+    let manifest_text = c
+        .get(&manifest_url)
+        .send()
+        .await
+        .map_err(|e| CheckError::Failed(e.to_string()))?
+        .error_for_status()
+        .map_err(|e| CheckError::Failed(e.to_string()))?
+        .text()
+        .await
+        .map_err(|e| CheckError::Failed(e.to_string()))?;
+    let r = parse(&manifest_text).map_err(CheckError::Failed)?;
     Ok(newer(current, &r.version).then_some(r))
 }
 
@@ -321,5 +383,10 @@ mod tests {
         assert!(download_path("0.2.0").ends_with("LucentObsidian_0.2.0_x64-setup.exe"));
         assert!(download_path("..\\..\\evil").ends_with("LucentObsidian_....evil_x64-setup.exe"));
         assert!(previous_dir().ends_with("updates"));
+        let sample = r#"[
+            {"draft": true, "assets": [{"name": "latest.json", "browser_download_url": "https://example.com/draft.json"}]},
+            {"draft": false, "prerelease": true, "assets": [{"name": "latest.json", "browser_download_url": "https://example.com/beta.json"}]}
+        ]"#;
+        assert_eq!(find_latest_json_url(sample).as_deref(), Some("https://example.com/beta.json"));
     }
 }

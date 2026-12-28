@@ -692,7 +692,10 @@ enum PreviewPress {
 impl Dock {
     pub fn new(settings: Settings, lang: Lang) -> Dock {
         let theme = theme::theme(&settings.theme, &settings.accent);
-        let size = theme::size(&settings.size);
+        let mut size = theme::size(&settings.size);
+        let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
+        size.pad_x = (size.pad_x * wk).max(2.0);
+        size.gap = (size.gap * wk).max(1.0);
         let side = settings.side();
         let mut dock = Dock {
             droplet: Droplet::new(size.height),
@@ -905,8 +908,12 @@ impl Dock {
     /// an open menu closes (its labels and size are stale).
     pub fn apply_settings(&mut self, settings: Settings, lang: Lang) {
         self.theme = theme::theme(&settings.theme, &settings.accent);
-        if settings.size != self.settings.size {
-            self.size = theme::size(&settings.size);
+        if settings.size != self.settings.size || (settings.dock_width_scale - self.settings.dock_width_scale).abs() > f64::EPSILON {
+            let mut size = theme::size(&settings.size);
+            let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
+            size.pad_x = (size.pad_x * wk).max(2.0);
+            size.gap = (size.gap * wk).max(1.0);
+            self.size = size;
             self.droplet = Droplet::new(self.size.height);
         }
         if lang != self.lang {
@@ -3090,7 +3097,11 @@ impl Dock {
                     self.settings.set_dock_content_height(height);
                 }
                 if self.settings.size != old_size {
-                    self.size = theme::size(&self.settings.size);
+                    let mut size = theme::size(&self.settings.size);
+                    let wk = (self.settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
+                    size.pad_x = (size.pad_x * wk).max(2.0);
+                    size.gap = (size.gap * wk).max(1.0);
+                    self.size = size;
                     self.droplet = Droplet::new(self.size.height);
                     self.settings.start_button_width = self.kept_start(tiles, b.start) as f64;
                 }

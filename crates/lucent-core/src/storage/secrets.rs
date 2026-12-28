@@ -36,6 +36,7 @@ pub const KNOWN_SECRETS: &[&str] = &[
     "ics_urls",
     "dictation_api_key",
     "cursor_api_key",
+    "kimi_api_key",
     "local_ai_api_key",
 ];
 

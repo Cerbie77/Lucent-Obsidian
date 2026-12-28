@@ -44,6 +44,8 @@ pub async fn update_now(host: HostRef) {
 }
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const BUILD_NUMBER: &str = env!("LUCENT_BUILD_NUMBER");
+pub const GIT_SHA: &str = env!("LUCENT_GIT_SHA");
 
 /// The `update` payload of a check's outcome. Pure.
 pub fn checked(r: &Result<Option<Release>, CheckError>) -> Value {
@@ -61,7 +63,8 @@ pub async fn check(host: HostRef) {
     }
     let _busy = BusyGuard;
     host.emit("update", json!({ "state": "checking" }));
-    let r = updater::check(VERSION).await;
+    let prerelease = host.settings().update_prerelease;
+    let r = updater::check_with_channel(VERSION, prerelease).await;
     if let Ok(Some(rel)) = &r {
         *FOUND.lock() = Some(rel.clone());
     }

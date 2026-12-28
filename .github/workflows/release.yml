@@ -39,12 +39,15 @@ jobs:
           $setup = Get-ChildItem "C:/BuildCache/lucent-optimized/dist/bundle/nsis/*_x64-setup.exe" | Select-Object -First 1
           $hash = (Get-Content -Raw $shaFile.FullName).Trim()
           $tag = "${{ github.ref_name }}"
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $buildNum = "${{ github.run_number }}"
           "tag=$tag" >> $env:GITHUB_OUTPUT
           @"
-          Lucent Obsidian (Cerbie77 Fork) $tag
+          Lucent Obsidian (Cerbie77 Fork) $tag (build $buildNum, ``$sha``)
 
           - Installer: ``$($setup.Name)``
           - SHA-256: ``$hash``
+          - Build: ``#$buildNum`` (``$sha``)
 
           See [CHANGELOG.md](CHANGELOG.md) for details.
           "@ | Set-Content -Path release-notes.md -Encoding utf8

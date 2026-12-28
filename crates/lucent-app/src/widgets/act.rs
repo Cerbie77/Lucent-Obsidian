@@ -983,14 +983,47 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
         }
         Act::Chat(id, who, turns, effort) if !lucent_core::providers::chat::keys(&who).is_empty() => {
             let host = host.clone();
-            let region = host.settings().providers.minimax_region;
+            let s = host.settings();
+            let region = s.providers.minimax_region;
+            let route_mode = s.smart_route_mode;
+            let local_backend = s.local_ai_backend;
+            let local_url = s.local_ai_url;
             rt.spawn(async move {
-                use lucent_core::{providers::chat, storage::secrets};
+                use lucent_core::{providers::chat, providers::local_ai, storage::secrets};
                 let turns: Vec<chat::Turn> = turns.into_iter().map(|(who, text)| chat::Turn { who, text }).collect();
-                let answer = match chat::reply_with_key(&who, &turns, effort, &region, |n| secrets::get(host.db(), n)).await {
-                    Ok(text) => serde_json::json!({ "id": id, "who": who, "text": text }),
-                    Err(error) => serde_json::json!({ "id": id, "who": who, "error": error }),
+                let (mut target_who, mut target_effort, mut routed_by): (String, Option<&str>, Option<&'static str>) = (who.clone(), effort, None);
+                if route_mode != "off" && who == "auto" {
+                    let mut avail: Vec<String> = chat::CHAT_AIS.iter().filter(|p| chat::available(p, |n| secrets::get(host.db(), n))).map(|p| p.to_string()).collect();
+                    let local_ids = if local_backend != "ollama" {
+                        let key = secrets::get(host.db(), "local_ai_api_key");
+                        local_ai::openai_models(&local_url, key.as_deref()).await.map(|m| m.into_iter().map(|(n, _)| format!("{}{n}", local_ai::PREFIX)).collect()).unwrap_or_default()
+                    } else {
+                        local_ai::chat_ids().await
+                    };
+                    avail.extend(local_ids);
+                    if let Some(r) = chat::route(&turns, &avail, route_mode == "local") {
+                        target_who = r.provider;
+                        target_effort = r.effort;
+                        routed_by = Some(r.reason);
+                    }
+                }
+                let res = if let Some(model) = target_who.strip_prefix(local_ai::PREFIX) {
+                    if local_backend != "ollama" {
+                        let key = secrets::get(host.db(), "local_ai_api_key");
+                        local_ai::openai_reply(&local_url, model, &turns, key.as_deref()).await
+                    } else {
+                        local_ai::reply(model, &turns, target_effort).await
+                    }
+                } else {
+                    chat::reply_with_key(&target_who, &turns, target_effort, &region, |n| secrets::get(host.db(), n)).await
                 };
+                let mut answer = match res {
+                    Ok(text) => serde_json::json!({ "id": id, "who": target_who, "text": text }),
+                    Err(error) => serde_json::json!({ "id": id, "who": target_who, "error": error }),
+                };
+                if let Some(reason) = routed_by {
+                    answer["routed"] = reason.into();
+                }
                 host.emit("chat:reply", answer);
             });
         }

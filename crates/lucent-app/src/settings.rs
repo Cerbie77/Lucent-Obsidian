@@ -1270,6 +1270,18 @@ fn build() -> Table {
         None,
         Ctl::Slider { get: Settings::dock_extra_height, set: Settings::set_dock_extra_height, min: 0.0, max: MAX_BAR_EXTRA, step: 1.0, fmt: px },
     );
+    b.row(
+        Label::Bi("Espacement horizontal (largeur)", "Content width / spacing"),
+        None,
+        Ctl::Slider {
+            get: |s| s.dock_width_scale,
+            set: |s, v| s.dock_width_scale = v.clamp(60.0, 140.0),
+            min: 60.0,
+            max: 140.0,
+            step: 5.0,
+            fmt: |v| format!("{} %", v.round() as i32),
+        },
+    );
     b.row(K("settings.allMonitors"), Some("settings.allMonitorsHint"), toggle!(dock_all_monitors));
     b.row(K("settings.glassAllMonitors"), Some("settings.glassAllMonitorsHint"), toggle!(glass_all_monitors)).show = |s| s.dock_all_monitors;
     b.row(K("settings.stretchFix"), Some("settings.stretchFixHint"), toggle!(stretch_fix));
@@ -1715,6 +1727,7 @@ fn build() -> Table {
     b.row(K("account.gemini.chatKey"), None, Ctl::Secret("gemini_api_key"));
     b.row(K("account.deepseek.openrouter"), None, Ctl::Secret("openrouter_api_key"));
     b.row(Label::Bi("Clé Admin Cursor (Team)", "Cursor Team Admin key"), None, Ctl::Secret("cursor_api_key"));
+    b.row(Label::Bi("Clé API Kimi (Moonshot)", "Kimi API key (Moonshot)"), None, Ctl::Secret("kimi_api_key"));
     b.sec(K("local.title"), Some("local.desc"));
     b.row(
         Label::Bi("Serveur IA local", "Local AI server"),
@@ -1894,6 +1907,7 @@ fn build() -> Table {
     b.tab = Tab::About;
     b.sec(Native(Text::UpdatesTitle), None);
     b.row(Label::None, None, Ctl::Custom(Custom::Update));
+    b.row(Label::Bi("Inclure les préversions (bêta)", "Include beta / pre-release updates"), None, toggle!(update_prerelease));
     b.sec(Native(Text::DiagTitle), Some("report.snapshotHint"));
     b.row(Label::None, None, Ctl::Custom(Custom::Diagnostics));
     b.sec(Raw("Lucent Obsidian"), None);
@@ -3566,7 +3580,7 @@ impl State {
         };
         let aw = action.as_deref().map_or(0.0, |a| pill_w(ui, a, false) + 12.0);
         let tw = r[2] - aw;
-        let title = format!("Lucent Obsidian {}", crate::update::VERSION);
+        let title = format!("Lucent Obsidian {} · build {} ({})", crate::update::VERSION, crate::update::BUILD_NUMBER, crate::update::GIT_SHA);
         ui.label(&title, 13.0, 600, ui.at(r, 0.0, tw), tw, r[1] + 12.0, Align::Start, t.text);
         // Found by the background check: a green dot and « update available » after the version.
         if matches!(state, "available" | "downloading" | "verified" | "failed") {

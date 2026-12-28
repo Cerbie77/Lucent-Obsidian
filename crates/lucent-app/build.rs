@@ -20,4 +20,26 @@ fn main() {
         // Export `RTSSHooksCompatibility` (u32 = 0) in the PE export table so RTSS skips hooking the dock.
         println!("cargo:rustc-link-arg-bin=lucent-obsidian=/EXPORT:RTSSHooksCompatibility,DATA");
     }
+    let build_num = std::env::var("LUCENT_BUILD_NUMBER")
+        .or_else(|_| std::env::var("GITHUB_RUN_NUMBER"))
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "local".into());
+    let git_sha = std::env::var("LUCENT_GIT_SHA")
+        .or_else(|_| std::env::var("GITHUB_SHA"))
+        .ok()
+        .map(|s| s.trim().chars().take(7).collect::<String>())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            std::process::Command::new("git")
+                .args(["rev-parse", "--short", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_else(|| "unknown".into());
+    println!("cargo:rustc-env=LUCENT_BUILD_NUMBER={build_num}");
+    println!("cargo:rustc-env=LUCENT_GIT_SHA={git_sha}");
 }
