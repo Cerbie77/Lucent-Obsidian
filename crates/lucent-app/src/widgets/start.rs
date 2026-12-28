@@ -995,7 +995,44 @@ impl StartMenu {
         let saved = ui.alpha;
         match item {
             Item::App(app, _) => {
-                if !dragging && ui.clicked(b) {
+                let (menu_c, border_c, accent_c, text_c) = (cx.theme.menu, cx.theme.border, cx.theme.accent, cx.theme.text);
+                let pinned = is_pinned(cx, &app.target);
+                let games = app.target == super::act::GAMES_APP;
+                let hovered = !dragging && ui.hovered(b);
+                let mut pin_hit = false;
+                if hovered && !games {
+                    let s_btn = 20.0;
+                    let start_btn = [ui.at(b, b[2] - s_btn - 3.0, s_btn), b[1] + 3.0, s_btn, s_btn];
+                    let dock_btn = [ui.at(b, b[2] - 2.0 * s_btn - 5.0, s_btn), b[1] + 3.0, s_btn, s_btn];
+                    let hover_s = ui.hovered(start_btn);
+                    let hover_d = ui.hovered(dock_btn);
+                    let bg_s = with_alpha(menu_c, if hover_s { 0.96 } else { 0.80 });
+                    let bg_d = with_alpha(menu_c, if hover_d { 0.96 } else { 0.80 });
+                    ui.quad(lucent_render::Quad::new(dock_btn[0], dock_btn[1], dock_btn[2], dock_btn[3], bg_d).radius(10.0).border(0.8, with_alpha(border_c, 0.7)));
+                    ui.glyph(glyph::PIN, 10.0, dock_btn[0] + s_btn / 2.0, dock_btn[1] + s_btn / 2.0, if hover_d { accent_c } else { text_c });
+                    ui.quad(lucent_render::Quad::new(start_btn[0], start_btn[1], start_btn[2], start_btn[3], bg_s).radius(10.0).border(0.8, with_alpha(border_c, 0.7)));
+                    ui.glyph(if pinned { glyph::UNPIN } else { '\u{E840}' }, 10.0, start_btn[0] + s_btn / 2.0, start_btn[1] + s_btn / 2.0, if hover_s { accent_c } else { text_c });
+                    if ui.clicked(dock_btn) {
+                        ui.act(Act::Pin(app.target.clone(), app.name.clone()));
+                        ui.input.release = None;
+                        ui.input.press_at = None;
+                        pin_hit = true;
+                    } else if ui.clicked(start_btn) {
+                        if pinned {
+                            ui.act(Act::UnpinStart(app.target.clone()));
+                            let groups = unpin_from(self.groups.clone(), &app.target);
+                            if groups != self.groups {
+                                self.save(ui, groups);
+                            }
+                        } else {
+                            ui.act(Act::PinStart(app.target.clone(), app.name.clone()));
+                        }
+                        ui.input.release = None;
+                        ui.input.press_at = None;
+                        pin_hit = true;
+                    }
+                }
+                if !dragging && !pin_hit && ui.clicked(b) {
                     self.launch(ui, app);
                 }
                 if !dragging && ui.clicked_with(b, Button::Right) {
@@ -1517,14 +1554,54 @@ impl StartMenu {
                         ui.label(&c.to_string(), 12.0, 600, ui.at(b, 10.0, 40.0), 40.0, cy, Align::Start, accent);
                     }
                     Ok(app) => {
-                        if ui.row(b) {
+                        let pinned = is_pinned(ui.cx, &app.target);
+                        let muted_c = ui.cx.theme.muted;
+                        let games = app.target == super::act::GAMES_APP;
+                        let hovered = ui.hovered(b);
+                        let mut tw = b[2] - 48.0;
+                        let mut pin_hit = false;
+                        if hovered && !games {
+                            let s_btn = 22.0;
+                            let start_btn = [ui.at(b, b[2] - s_btn - 4.0, s_btn), cy - s_btn / 2.0, s_btn, s_btn];
+                            let dock_btn = [ui.at(b, b[2] - 2.0 * s_btn - 8.0, s_btn), cy - s_btn / 2.0, s_btn, s_btn];
+                            tw -= 2.0 * s_btn + 12.0;
+                            let hover_s = ui.hovered(start_btn);
+                            let hover_d = ui.hovered(dock_btn);
+                            if hover_d {
+                                ui.quad(lucent_render::Quad::new(dock_btn[0], dock_btn[1], dock_btn[2], dock_btn[3], with_alpha(accent, 0.2)).radius(11.0));
+                            }
+                            ui.glyph(glyph::PIN, 11.0, dock_btn[0] + s_btn / 2.0, cy, if hover_d { accent } else { muted_c });
+                            if hover_s {
+                                ui.quad(lucent_render::Quad::new(start_btn[0], start_btn[1], start_btn[2], start_btn[3], with_alpha(accent, 0.2)).radius(11.0));
+                            }
+                            ui.glyph(if pinned { glyph::UNPIN } else { '\u{E840}' }, 11.0, start_btn[0] + s_btn / 2.0, cy, if hover_s { accent } else { muted_c });
+                            if ui.clicked(dock_btn) {
+                                ui.act(Act::Pin(app.target.clone(), app.name.clone()));
+                                ui.input.release = None;
+                                ui.input.press_at = None;
+                                pin_hit = true;
+                            } else if ui.clicked(start_btn) {
+                                if pinned {
+                                    ui.act(Act::UnpinStart(app.target.clone()));
+                                    let groups = unpin_from(self.groups.clone(), &app.target);
+                                    if groups != self.groups {
+                                        self.save(ui, groups);
+                                    }
+                                } else {
+                                    ui.act(Act::PinStart(app.target.clone(), app.name.clone()));
+                                }
+                                ui.input.release = None;
+                                ui.input.press_at = None;
+                                pin_hit = true;
+                            }
+                        }
+                        if !pin_hit && ui.row(b) {
                             picked = Some(((*app).clone(), false));
                         }
-                        if ui.clicked_with(b, Button::Right) {
+                        if !pin_hit && ui.clicked_with(b, Button::Right) {
                             picked = Some(((*app).clone(), true));
                         }
                         ui.app_icon(&app.icon, [ui.at(b, 8.0, 24.0), cy - crate::widgets::ls(12.0), 24.0, 24.0]);
-                        let tw = b[2] - 48.0;
                         ui.label(&app.name, 13.0, 400, ui.at(b, 42.0, tw), tw, cy, Align::Start, text_c);
                     }
                 }

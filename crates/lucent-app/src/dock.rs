@@ -687,6 +687,18 @@ pub fn in_capsule(r: [f32; 4], radius: f32, p: (f32, f32)) -> bool {
 enum PreviewPress {
     Window(usize, bool),
     Control(PreviewAction),
+    PinDock(usize),
+    PinStart(usize),
+}
+
+/// Computes `(pin_dock, pin_start)` button rects sitting beside a preview item's close button.
+fn preview_pin_rects(close: [f32; 4], rtl: bool) -> ([f32; 4], [f32; 4]) {
+    let w = close[2];
+    let step = w + 4.0;
+    let dx = if rtl { step } else { -step };
+    let dock = [close[0] + dx, close[1], w, close[3]];
+    let start = [close[0] + 2.0 * dx, close[1], w, close[3]];
+    (dock, start)
 }
 
 impl Dock {
@@ -2874,6 +2886,20 @@ impl Dock {
             }
             if hovered {
                 let c = it.close;
+                let (pd, ps) = preview_pin_rects(c, rtl);
+                let app_ref = self.apps.iter().find(|a| a.id == pv.app);
+                if let Some(app_ref) = app_ref {
+                    let is_dock_pinned = app_ref.pinned_path.is_some();
+                    let is_start_pinned = app_ref.launch_path.as_ref().is_some_and(|lp| self.start_pins.iter().any(|sp| sp == lp));
+                    let on_d = self.preview_press == Some(PreviewPress::PinDock(i)) || preview::inside(pd, self.cursor);
+                    let on_s = self.preview_press == Some(PreviewPress::PinStart(i)) || preview::inside(ps, self.cursor);
+                    p.quad(Quad::new(pd[0], pd[1], pd[2], pd[3], if on_d { t.track } else { t.card_hover }).radius(pd[2] / 2.0).opacity(a));
+                    p.glyph(m, if is_dock_pinned { widgets::ui::glyph::UNPIN } else { widgets::ui::glyph::PIN }, 11.0, pd[0] + pd[2] / 2.0, pd[1] + pd[3] / 2.0, if on_d { with_alpha(t.accent, a) } else { color });
+                    if app_ref.launch_path.is_some() {
+                        p.quad(Quad::new(ps[0], ps[1], ps[2], ps[3], if on_s { t.track } else { t.card_hover }).radius(ps[2] / 2.0).opacity(a));
+                        p.glyph(m, if is_start_pinned { widgets::ui::glyph::UNPIN } else { '\u{E840}' }, 11.0, ps[0] + ps[2] / 2.0, ps[1] + ps[3] / 2.0, if on_s { with_alpha(t.accent, a) } else { color });
+                    }
+                }
                 let on = self.preview_press == Some(PreviewPress::Window(i, true)) || preview::inside(c, self.cursor);
                 p.quad(Quad::new(c[0], c[1], c[2], c[3], if on { t.track } else { t.card_hover }).radius(c[2] / 2.0).opacity(a));
                 let style = TextStyle { size: 13.0 * p.s, weight: 600, icons: false };
@@ -3293,8 +3319,21 @@ impl Dock {
             }
         }
         if let Some(pv) = self.preview.as_ref().filter(|pv| preview::inside(pv.rect, p)) {
-            // On the card: an item (or its close button); the card's own padding takes the press and does nothing.
-            self.preview_press = pv.control_at(p, self.rtl()).map(PreviewPress::Control)
+            let rtl = self.rtl();
+            let pin_hit = pv.hover.and_then(|i| {
+                let it = pv.items.get(i)?;
+                let (pd, ps) = preview_pin_rects(it.close, rtl);
+                if preview::inside(pd, p) {
+                    Some(PreviewPress::PinDock(i))
+                } else if preview::inside(ps, p) {
+                    Some(PreviewPress::PinStart(i))
+                } else {
+                    None
+                }
+            });
+            // On the card: an item (its pin/close buttons); the card's own padding takes the press and does nothing.
+            self.preview_press = pin_hit
+                .or_else(|| pv.control_at(p, rtl).map(PreviewPress::Control))
                 .or_else(|| pv.item_at(p).map(|(i, close)| PreviewPress::Window(i, close)));
             return;
         }
@@ -3521,30 +3560,57 @@ impl Dock {
             }
         }
         if let Some(press) = self.preview_press.take() {
-            let PreviewPress::Window(i, close) = press else {
-                let PreviewPress::Control(action) = press else { return None };
-                let pv = self.preview.as_ref()?;
-                if button == Button::Left && pv.control_at(p, self.rtl()) == Some(action) {
-                    return pv.target.clone().map(|target| Command::PreviewAction(target, action));
+            match press {
+                PreviewPress::PinDock(i) | PreviewPress::PinStart(i) => {
+                    let pv = self.preview.as_ref()?;
+                    let it = pv.items.get(i)?;
+                    let (pd, ps) = preview_pin_rects(it.close, self.rtl());
+                    let hit_ok = button == Button::Left && preview::inside(if matches!(press, PreviewPress::PinDock(_)) { pd } else { ps }, p);
+                    if !hit_ok {
+                        return None;
+                    }
+                    let app = self.apps.iter().find(|a| a.id == pv.app)?;
+                    if matches!(press, PreviewPress::PinDock(_)) {
+                        return if let Some(pp) = app.pinned_path.clone() {
+                            Some(Command::Unpin(pp))
+                        } else {
+                            app.launch_path.clone().map(|target| Command::Pin { target, name: app.name.clone(), icon_key: app.icon_key.clone() })
+                        };
+                    }
+                    let target = app.launch_path.clone()?;
+                    let in_start = self.start_pins.iter().any(|sp| sp == &target);
+                    return Some(if in_start {
+                        Command::UnpinStart(target)
+                    } else {
+                        Command::PinStart { target, name: app.name.clone(), icon_key: app.icon_key.clone() }
+                    });
                 }
-                return None;
-            };
-            let pv = self.preview.as_mut()?;
-            if button != Button::Left || pv.item_at(p) != Some((i, close)) {
-                return None;
-            }
-            let item = pv.items.get(i)?.clone();
-            if close {
-                // Optimistic: the item goes now, the app list confirms on its next refresh.
-                pv.items.remove(i);
-                if pv.items.is_empty() {
+                PreviewPress::Control(action) => {
+                    let pv = self.preview.as_ref()?;
+                    if button == Button::Left && pv.control_at(p, self.rtl()) == Some(action) {
+                        return pv.target.clone().map(|target| Command::PreviewAction(target, action));
+                    }
+                    return None;
+                }
+                PreviewPress::Window(i, close) => {
+                    let pv = self.preview.as_mut()?;
+                    if button != Button::Left || pv.item_at(p) != Some((i, close)) {
+                        return None;
+                    }
+                    let item = pv.items.get(i)?.clone();
+                    if close {
+                        // Optimistic: the item goes now, the app list confirms on its next refresh.
+                        pv.items.remove(i);
+                        if pv.items.is_empty() {
+                            self.close_preview();
+                        }
+                        return Some(Command::Close(vec![item.hwnd]));
+                    }
                     self.close_preview();
+                    // A minimized window comes back out of its icon (genie); a shown one is brought to the front.
+                    return Some(if item.minimized { Command::Activate(item.hwnd) } else { Command::Focus(item.hwnd) });
                 }
-                return Some(Command::Close(vec![item.hwnd]));
             }
-            self.close_preview();
-            // A minimized window comes back out of its icon (genie); a shown one is brought to the front.
-            return Some(if item.minimized { Command::Activate(item.hwnd) } else { Command::Focus(item.hwnd) });
         }
         if let Some(menu) = &self.menu {
             if menu.contains(p) {
