@@ -2885,6 +2885,22 @@ impl State {
             let total = picker::CATALOG.len();
             let on = picker::CATALOG.iter().filter(|m| !s.disabled_modules.iter().any(|x| x == m.id)).count();
             ui_fill(lang, d, &[("on", &on.to_string()), ("total", &total.to_string())])
+        } else if d == "local.desc" {
+            match s.local_ai_backend.as_str() {
+                "lm-studio" => lucent_core::i18n::bi(
+                    lang,
+                    "Se connecte à LM Studio (API OpenAI /v1 locale). Une fois le modèle chargé, vos réponses restent sur ce PC.",
+                    "Connects to LM Studio (local OpenAI /v1 API). Once a model is loaded, replies stay on this PC.",
+                )
+                .to_string(),
+                "bionic" => lucent_core::i18n::bi(
+                    lang,
+                    "Se connecte à BionicGPT ou tout serveur compatible OpenAI /v1 (HTTP local ou HTTPS distant).",
+                    "Connects to BionicGPT or any OpenAI-compatible /v1 server (local HTTP or remote HTTPS).",
+                )
+                .to_string(),
+                _ => tr(lang, d).to_string(),
+            }
         } else {
             tr(lang, d).to_string()
         })
@@ -3600,10 +3616,14 @@ impl State {
         let lang = c.lang;
         let t = ui.t().clone();
         let backend = s.local_ai_backend.clone();
+        let has_url = !s.local_ai_url.trim().is_empty();
         if self.local_backend_asked != backend {
             self.local_backend_asked = backend.clone();
-            p.acts.push(Act::LocalStatus);
-            ui.wake_in(0.3);
+            // Do not auto-probe LM Studio / Bionic until the user enters a URL or clicks Test.
+            if backend == "ollama" || has_url {
+                p.acts.push(Act::LocalStatus);
+                ui.wake_in(0.3);
+            }
         }
         let v = c.data.get("local-ai");
         let job = &v["job"];
@@ -3619,23 +3639,29 @@ impl State {
                     let name = if backend == "lm-studio" { "LM Studio" } else { "Bionic / OpenAI" };
                     let count = v["models"].as_array().map_or(0, Vec::len);
                     let err = if same { v["error"].as_str() } else { None };
-                    let line = if !same {
-                        lucent_core::i18n::bi(lang, "Vérification du serveur…", "Checking server…").to_string()
-                    } else if on {
+                    let line = if on {
                         format!("{} {name} · {count} model(s)", lucent_core::i18n::bi(lang, "Connecté à", "Connected to"))
+                    } else if !same && !has_url {
+                        if backend == "lm-studio" {
+                            lucent_core::i18n::bi(lang, "Saisissez une URL (ou démarrez LM Studio) puis cliquez sur Tester.", "Enter a server URL (or start LM Studio), then click Test.").to_string()
+                        } else {
+                            lucent_core::i18n::bi(lang, "Saisissez votre URL /v1 (et clé API si nécessaire) puis cliquez sur Tester.", "Enter your /v1 URL (and API key if required), then click Test.").to_string()
+                        }
+                    } else if !same {
+                        lucent_core::i18n::bi(lang, "Vérification du serveur…", "Checking server…").to_string()
                     } else if let Some(e) = err {
                         format!("{name} unreachable · {e}")
                     } else {
                         format!("{name} unreachable")
                     };
                     let test_lbl = lucent_core::i18n::bi(lang, "Tester", "Test");
-                    let ext_lbl = if backend == "lm-studio" {
-                        Some(("LM Studio", "https://lmstudio.ai"))
+                    let dl_lbl = if backend == "lm-studio" {
+                        (lucent_core::i18n::bi(lang, "Télécharger LM Studio", "Download LM Studio"), "https://lmstudio.ai/download")
                     } else {
-                        Some(("Docs", "https://github.com/bionic-gpt/bionic-gpt"))
+                        (lucent_core::i18n::bi(lang, "Télécharger Bionic", "Download Bionic"), "https://github.com/bionic-gpt/bionic-gpt/releases")
                     };
                     let tw_btn = ui.measure(test_lbl, 12.0, 600) + 18.0;
-                    let ew_btn = if !on { ext_lbl.map_or(0.0, |(l, _)| ui.measure(l, 12.0, 600) + 18.0 + 8.0) } else { 0.0 };
+                    let ew_btn = if !on { ui.measure(dl_lbl.0, 12.0, 600) + 18.0 + 8.0 } else { 0.0 };
                     let right_w = tw_btn + ew_btn + 10.0;
                     ui.quad(Quad::new(ui.at(r, 0.0, 8.0), cy - 4.0, 8.0, 8.0, if on { crate::widgets::ui::GREEN } else { t.muted }).radius(4.0));
                     ui.label(&line, 12.5, 500, ui.at(r, 16.0, (r[2] - 16.0 - right_w).max(0.0)), (r[2] - 16.0 - right_w).max(0.0), cy, Align::Start, t.text);
@@ -3645,12 +3671,10 @@ impl State {
                         ui.wake_in(0.3);
                     }
                     if !on {
-                        if let Some((lbl, url)) = ext_lbl {
-                            let ew = ui.measure(lbl, 12.0, 600) + 18.0;
-                            let ex = ui.at(r, r[2] - tw_btn - 8.0 - ew, ew);
-                            if ui.pill_button(ex, cy, lbl, 12.0, false).1 {
-                                p.acts.push(Act::Open(url.into()));
-                            }
+                        let ew = ui.measure(dl_lbl.0, 12.0, 600) + 18.0;
+                        let ex = ui.at(r, r[2] - tw_btn - 8.0 - ew, ew);
+                        if ui.pill_button(ex, cy, dl_lbl.0, 12.0, false).1 {
+                            p.acts.push(Act::Open(dl_lbl.1.into()));
                         }
                     }
                 }

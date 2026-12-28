@@ -3,5 +3,16 @@ target/
 *.db-wal
 *.db-shm
 *.key
+*.pfx
+*.p12
+*.snk
+*.sig
+*.sha256
+*.log
 .env
 sweep.timestamp
+upgrade-log/
+setup/
+test/*.png
+Thumbs.db
+Desktop.ini
