@@ -6,6 +6,7 @@
 
 pub mod appearance;
 pub mod automations;
+pub mod calc;
 pub mod diagnostics;
 pub mod dictation;
 pub mod events;
@@ -14,6 +15,9 @@ pub mod host;
 pub mod i18n;
 pub mod lru;
 pub mod perf;
+pub mod plugins;
+pub mod pool;
+pub mod profiles;
 pub mod providers;
 pub mod search;
 pub mod storage;

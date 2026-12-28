@@ -28,6 +28,30 @@ if (-not $SkipBuild) {
 $exe = Join-Path $target "dist\lucent-obsidian.exe"
 if (-not (Test-Path $exe)) { throw "$exe not found" }
 
+# Optional Authenticode signing helper (runs automatically when SIGNTOOL_PFX_B64 is set).
+function Invoke-AuthenticodeSign([string]$FilePath) {
+    if (-not $env:SIGNTOOL_PFX_B64) { return }
+    $signtool = Get-Command signtool -ErrorAction SilentlyContinue
+    if (-not $signtool) {
+        $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+    }
+    if (-not $signtool) { Write-Warning "SIGNTOOL_PFX_B64 set but signtool.exe not found; skipping Authenticode signing."; return }
+    $pfx = Join-Path ([IO.Path]::GetTempPath()) ("lucent-sign-" + [Guid]::NewGuid().ToString("N") + ".pfx")
+    try {
+        [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNTOOL_PFX_B64))
+        $ts = if ($env:SIGNTOOL_TIMESTAMP_URL) { $env:SIGNTOOL_TIMESTAMP_URL } else { "http://timestamp.digicert.com" }
+        $signArgs = @("sign", "/f", $pfx, "/fd", "SHA256", "/tr", $ts, "/td", "SHA256")
+        if ($env:SIGNTOOL_PFX_PASSWORD) { $signArgs += @("/p", $env:SIGNTOOL_PFX_PASSWORD) }
+        $signArgs += $FilePath
+        & $signtool.FullName @signArgs
+        if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for $FilePath" }
+        Write-Host "authenticode signed $FilePath"
+    } finally {
+        Remove-Item -Force $pfx -ErrorAction Ignore
+    }
+}
+Invoke-AuthenticodeSign $exe
+
 if (-not $MakeNsis) {
     $found = Get-Command makensis -ErrorAction SilentlyContinue
     $MakeNsis = if ($found) { $found.Source } else { Join-Path $env:LOCALAPPDATA "tauri\NSIS\makensis.exe" }
@@ -39,6 +63,7 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 $setup = Join-Path $outDir "LucentObsidian_${version}_x64-setup.exe"
 & $MakeNsis /V2 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXE=$exe" "/DOUTFILE=$setup" (Join-Path $root "packaging\nsis\installer.nsi")
 if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+Invoke-AuthenticodeSign $setup
 
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 Set-Content -Path "$setup.sha256" -Value "$hash  $(Split-Path $setup -Leaf)" -Encoding ascii -NoNewline

@@ -74,6 +74,11 @@ pub struct TelemetrySample {
     pub gpu_percent: Option<f64>,
     pub vram_used_gb: Option<f64>,
     pub vram_total_gb: Option<f64>,
+    /// Extended hardware monitor sensors (populated when LibreHardwareMonitor / OpenHardwareMonitor runs).
+    pub gpu_temp_c: Option<f64>,
+    pub gpu_fan_rpm: Option<f64>,
+    pub cpu_power_w: Option<f64>,
+    pub gpu_power_w: Option<f64>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -354,15 +359,23 @@ fn hottest_zone(tenths: &[(String, f64)], kelvin: &[(String, f64)]) -> Option<f6
         .reduce(f64::max)
 }
 
-/// CPU temperature from LibreHardwareMonitor / OpenHardwareMonitor while one runs: desktop Ryzen and most
-/// desktop boards expose no ACPI thermal zone, and their sensors need a kernel driver Lucent does not ship.
-fn sensor_cpu_temp() -> Option<f64> {
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SensorReading {
+    pub cpu_temp_c: Option<f64>,
+    pub gpu_temp_c: Option<f64>,
+    pub gpu_fan_rpm: Option<f64>,
+    pub cpu_power_w: Option<f64>,
+    pub gpu_power_w: Option<f64>,
+}
+
+/// Reads temperature, fan, and power sensors from LibreHardwareMonitor / OpenHardwareMonitor in one WMI pass.
+fn sensor_lhm() -> Option<SensorReading> {
     use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::System::Wmi::{WBEM_FLAG_FORWARD_ONLY, WBEM_FLAG_RETURN_IMMEDIATELY, WBEM_INFINITE};
     use windows::core::BSTR;
     ["root\\LibreHardwareMonitor", "root\\OpenHardwareMonitor"].iter().find_map(|ns| {
         let services = super::brightness::wmi_at(ns)?;
-        let query = BSTR::from("SELECT Identifier, Name, Value FROM Sensor WHERE SensorType = 'Temperature'");
+        let query = BSTR::from("SELECT Identifier, Name, SensorType, Value FROM Sensor WHERE SensorType = 'Temperature' OR SensorType = 'Power' OR SensorType = 'Fan'");
         let rows = unsafe { services.ExecQuery(&BSTR::from("WQL"), &query, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, None) }.ok()?;
         let mut sensors = Vec::new();
         loop {
@@ -377,11 +390,42 @@ fn sensor_cpu_temp() -> Option<f64> {
             };
             let text = |name| get(name).and_then(|v| BSTR::try_from(&v).ok()).map(|b| b.to_string()).unwrap_or_default();
             if let Some(value) = get(w!("Value")).and_then(|v| f64::try_from(&v).ok()) {
-                sensors.push((text(w!("Identifier")), text(w!("Name")), value));
+                sensors.push((text(w!("Identifier")), text(w!("Name")), text(w!("SensorType")), value));
             }
         }
-        cpu_sensor(&sensors)
+        let r = parse_lhm_sensors(&sensors);
+        (r != SensorReading::default()).then_some(r)
     })
+}
+
+/// Extracts CPU/GPU temp, GPU fan RPM, and CPU/GPU power from `(identifier, name, sensor_type, value)` rows. Pure.
+pub fn parse_lhm_sensors(sensors: &[(String, String, String, f64)]) -> SensorReading {
+    let temps: Vec<(String, String, f64)> = sensors.iter().filter(|(_, _, t, _)| t == "Temperature").map(|(id, n, _, v)| (id.clone(), n.clone(), *v)).collect();
+    let cpu_temp_c = cpu_sensor(&temps);
+    let gpu_temp_c = temps
+        .iter()
+        .filter(|(id, _, c)| id.contains("gpu") && (-20.0..150.0).contains(c))
+        .find(|(_, n, _)| n.contains("Core") || n.contains("Temperature"))
+        .map(|s| s.2)
+        .or_else(|| temps.iter().filter(|(id, _, c)| id.contains("gpu") && (-20.0..150.0).contains(c)).map(|s| s.2).reduce(f64::max));
+    let gpu_fan_rpm = sensors
+        .iter()
+        .filter(|(id, _, t, v)| t == "Fan" && id.contains("gpu") && (0.0..20_000.0).contains(v))
+        .map(|s| s.3)
+        .reduce(f64::max);
+    let cpu_power_w = sensors
+        .iter()
+        .filter(|(id, _, t, v)| t == "Power" && id.contains("cpu/") && (0.0..2000.0).contains(v))
+        .find(|(_, n, _, _)| n.contains("Package") || n.contains("Total"))
+        .map(|s| s.3)
+        .or_else(|| sensors.iter().filter(|(id, _, t, v)| t == "Power" && id.contains("cpu/") && (0.0..2000.0).contains(v)).map(|s| s.3).reduce(f64::max));
+    let gpu_power_w = sensors
+        .iter()
+        .filter(|(id, _, t, v)| t == "Power" && id.contains("gpu") && (0.0..2000.0).contains(v))
+        .find(|(_, n, _, _)| n.contains("Package") || n.contains("Total") || n.contains("Core"))
+        .map(|s| s.3)
+        .or_else(|| sensors.iter().filter(|(id, _, t, v)| t == "Power" && id.contains("gpu") && (0.0..2000.0).contains(v)).map(|s| s.3).reduce(f64::max));
+    SensorReading { cpu_temp_c, gpu_temp_c, gpu_fan_rpm, cpu_power_w, gpu_power_w }
 }
 
 /// The CPU's own reading among (identifier, name, °C): Tctl/Tdie or the package, else its hottest sensor.
@@ -525,7 +569,7 @@ pub fn start(sink: Sink) {
             let mut connection: (&'static str, Option<String>) = ("disconnected", None);
             let mut disk_cache = (0.0, 0.0);
             let mut pdh: Option<Pdh> = None;
-            let mut sensor_temp: Option<f64> = None;
+            let mut lhm = SensorReading::default();
             let gpu = gpu_adapter();
             let mut tick: u64 = 0;
             loop {
@@ -536,11 +580,13 @@ pub fn start(sink: Sink) {
                 }
                 let (gpu_percent, vram_used, cores, temp) = pdh.as_ref().map(Pdh::sample).unwrap_or_default();
                 *CORES.lock() = cores;
-                // No thermal zone: ask a running hardware monitor, every other sample (a WMI round trip).
-                if temp.is_none() && tick % 2 == 0 {
-                    sensor_temp = sensor_cpu_temp();
+                // Query LibreHardwareMonitor / OpenHardwareMonitor every other tick for extended GPU/fan/power sensors.
+                if tick % 2 == 0 {
+                    if let Some(reading) = sensor_lhm() {
+                        lhm = reading;
+                    }
                 }
-                let temp = temp.or(sensor_temp);
+                let temp = temp.or(lhm.cpu_temp_c);
                 if tick % 5 == 0 {
                     let (wifi, bluetooth) = radio_states();
                     radios = RadioStatus { wifi, bluetooth, hotspot: hotspot_state() };
@@ -575,6 +621,10 @@ pub fn start(sink: Sink) {
                     gpu_percent,
                     vram_used_gb: vram_used.map(|b| b / GIB),
                     vram_total_gb: gpu.as_ref().map(|g| g.1 / GIB),
+                    gpu_temp_c: lhm.gpu_temp_c,
+                    gpu_fan_rpm: lhm.gpu_fan_rpm,
+                    cpu_power_w: lhm.cpu_power_w,
+                    gpu_power_w: lhm.gpu_power_w,
                 };
                 if let Ok(value) = serde_json::to_value(&sample) {
                     sink.emit("telemetry:sample", value);
@@ -1006,5 +1056,22 @@ mod network_tests {
         println!("network: {kind} {name:?}");
         assert!(matches!(kind, "ethernet" | "wifi" | "disconnected"));
         assert_eq!(kind == "disconnected", name.is_none());
+    }
+
+    #[test]
+    fn lhm_extended_sensors_parse() {
+        let rows = vec![
+            ("/amdcpu/0/temperature/2".into(), "Core (Tctl/Tdie)".into(), "Temperature".into(), 64.5),
+            ("/gpu-nvidia/0/temperature/0".into(), "GPU Core".into(), "Temperature".into(), 71.0),
+            ("/gpu-nvidia/0/fan/1".into(), "GPU Fan".into(), "Fan".into(), 1450.0),
+            ("/amdcpu/0/power/0".into(), "Package".into(), "Power".into(), 88.2),
+            ("/gpu-nvidia/0/power/0".into(), "GPU Package".into(), "Power".into(), 260.0),
+        ];
+        let r = parse_lhm_sensors(&rows);
+        assert_eq!(r.cpu_temp_c, Some(64.5));
+        assert_eq!(r.gpu_temp_c, Some(71.0));
+        assert_eq!(r.gpu_fan_rpm, Some(1450.0));
+        assert_eq!(r.cpu_power_w, Some(88.2));
+        assert_eq!(r.gpu_power_w, Some(260.0));
     }
 }

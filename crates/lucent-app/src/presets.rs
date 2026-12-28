@@ -53,6 +53,18 @@ pub fn apply(bundle: &PortableBundle, settings: &mut Settings) -> Option<Vec<Ite
     Some(items)
 }
 
+/// Exports a validated, secret-free single-file JSON preset bundle.
+pub fn export_bundle_json(settings: &Settings, items: &[Item]) -> Result<String, String> {
+    let bundle = capture(settings, items)?;
+    serde_json::to_string_pretty(&bundle).map_err(|e| e.to_string())
+}
+
+/// Validates and applies a shared JSON preset bundle onto `settings`, returning its widget layout.
+pub fn import_bundle_json(raw: &str, settings: &mut Settings) -> Option<Vec<Item>> {
+    let bundle: PortableBundle = serde_json::from_str(raw).ok()?;
+    apply(&bundle, settings)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

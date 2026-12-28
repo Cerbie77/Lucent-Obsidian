@@ -15,4 +15,5 @@ pub mod rates;
 pub mod site_icon;
 pub mod spotifast;
 pub mod sun;
+pub mod tools;
 pub mod trends;

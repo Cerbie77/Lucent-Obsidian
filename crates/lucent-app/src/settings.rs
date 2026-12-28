@@ -340,6 +340,11 @@ enum Cmd {
     Forget(&'static str),
     /// Open the provider's official CLI sign-in (`accounts::sign_in`).
     SignIn(&'static str),
+    /// Ensure and open the local widget plugins folder.
+    OpenPlugins,
+    /// Save or restore the multi-monitor window layout snapshot.
+    SaveWorkspace,
+    RestoreWorkspace,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -1145,6 +1150,33 @@ fn calendar_status(c: &Ctx) -> String {
     }
 }
 
+fn game_sensors_info(c: &Ctx) -> String {
+    let tel = c.data.telemetry.back();
+    let mut parts = Vec::new();
+    if let Some(tel) = tel {
+        if let Some(t) = tel["cpuTempC"].as_f64() {
+            parts.push(format!("CPU {:.0} C", t));
+        }
+        if let Some(w) = tel["cpuPowerW"].as_f64() {
+            parts.push(format!("{:.0} W", w));
+        }
+        if let Some(t) = tel["gpuTempC"].as_f64() {
+            parts.push(format!("GPU {:.0} C", t));
+        }
+        if let Some(w) = tel["gpuPowerW"].as_f64() {
+            parts.push(format!("{:.0} W", w));
+        }
+        if let Some(rpm) = tel["gpuFanRpm"].as_f64() {
+            parts.push(format!("{:.0} RPM", rpm));
+        }
+    }
+    if parts.is_empty() {
+        lucent_core::i18n::bi(c.lang, "Ouvrez LibreHardwareMonitor pour GPU/ventilateur/W", "Run LibreHardwareMonitor for GPU/fan/watt sensors").into()
+    } else {
+        parts.join(" · ")
+    }
+}
+
 fn game_display_info(_c: &Ctx) -> String {
     static CACHE: parking_lot::Mutex<(Option<Instant>, String)> = parking_lot::Mutex::new((None, String::new()));
     let mut cache = CACHE.lock();
@@ -1646,6 +1678,7 @@ fn build() -> Table {
     b.row(Label::Bi("Toujours traiter comme jeu (.exe)", "Always treat as game (.exe list)"), None, text!("game.exe, sim.exe", game_include_exes));
     b.row(Label::Bi("Ne jamais traiter comme jeu (.exe)", "Never treat as game (.exe list)"), None, text!("vlc.exe, obs64.exe", game_exclude_exes));
     b.row(Label::Bi("Écran principal actif", "Active primary display"), None, Ctl::Info(game_display_info, None));
+    b.row(Label::Bi("Capteurs matériels", "Hardware sensors"), None, Ctl::Info(game_sensors_info, None));
 
     b.tab = Tab::Widgets;
     b.sec(K("settings.addWidgets"), Some("settings.addWidgetsDesc"));
@@ -1989,6 +2022,8 @@ fn build() -> Table {
     b.sec(K("settings.data"), None);
     b.row(K("settings.pollMinutes"), None, Ctl::Text(number!("5", 1, 120, u32, providers.poll_minutes)));
     b.row(K("settings.storage"), Some("settings.storageHint"), Ctl::Info(|_| data_dir(), Some((K("report.open"), Cmd::DataFolder))));
+    b.row(Label::Bi("Extensions widgets locales", "Local widget plugins"), None, Ctl::Actions(&[(Label::Bi("Ouvrir le dossier…", "Open plugins folder…"), Cmd::OpenPlugins)]));
+    b.row(Label::Bi("Disposition des fenêtres", "Window workspace layout"), None, Ctl::Actions(&[(Label::Bi("Enregistrer", "Save layout"), Cmd::SaveWorkspace), (Label::Bi("Restaurer", "Restore layout"), Cmd::RestoreWorkspace)]));
     // shortcut: the capture status is the core's English diagnostic line, as in the Tauri app.
     b.row(K("settings.glassCapture"), Some("settings.glassCaptureHint"), Ctl::Info(|_| graphics::status(), None));
     b.sec(K("settings.safety"), None);
@@ -3338,6 +3373,9 @@ impl State {
             Cmd::UseWindowsLogo | Cmd::ResetStartImage => p.changed |= s.use_builtin_start_icon(cmd == Cmd::UseWindowsLogo),
             Cmd::Forget(name) => p.acts.push(Act::Secret(name, String::new())),
             Cmd::SignIn(id) => p.acts.push(Act::SignIn(id)),
+            Cmd::OpenPlugins => p.acts.push(Act::OpenPlugins),
+            Cmd::SaveWorkspace => p.acts.push(Act::SaveWorkspace),
+            Cmd::RestoreWorkspace => p.acts.push(Act::RestoreWorkspace),
         }
     }
 

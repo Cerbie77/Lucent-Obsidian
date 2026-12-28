@@ -9,7 +9,7 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with: { cache-directories: C:/BuildCache/lucent-optimized, cache-on-failure: true }
@@ -23,6 +23,9 @@ jobs:
           LUCENT_UPDATE_PUBKEY: ${{ vars.LUCENT_UPDATE_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          SIGNTOOL_PFX_B64: ${{ secrets.SIGNTOOL_PFX_B64 }}
+          SIGNTOOL_PFX_PASSWORD: ${{ secrets.SIGNTOOL_PFX_PASSWORD }}
+          SIGNTOOL_TIMESTAMP_URL: ${{ vars.SIGNTOOL_TIMESTAMP_URL }}
         run: |
           Remove-Item -Recurse -Force C:/BuildCache/lucent-optimized/dist/bundle -ErrorAction Ignore
           $buildArgs = @{

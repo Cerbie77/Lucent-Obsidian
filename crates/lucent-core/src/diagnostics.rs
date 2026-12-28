@@ -235,6 +235,16 @@ fn dxgi_display_info() -> std::collections::HashMap<String, Value> {
     map
 }
 
+/// Returns `(hdr_active, peak_nits)` for the primary display (or first reported DXGI output).
+pub fn primary_hdr_info() -> (bool, u32) {
+    let mons = monitors();
+    let target = mons.iter().find(|m| m["primary"].as_bool() == Some(true)).or_else(|| mons.first());
+    match target {
+        Some(m) => (m["hdr"].as_bool().unwrap_or(false), m["peakNits"].as_u64().unwrap_or(0) as u32),
+        None => (false, 0),
+    }
+}
+
 /// Every monitor: device, primary, rect, work area, refresh rate, DPI scale, and DXGI HDR / bit depth / peak brightness.
 pub fn monitors() -> Vec<Value> {
     use windows::Win32::Foundation::{LPARAM, RECT};

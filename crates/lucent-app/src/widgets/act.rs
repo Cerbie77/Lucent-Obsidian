@@ -119,6 +119,11 @@ pub enum Act {
     LocalStart,
     LocalPull(String),
     LocalDelete(String),
+    /// Ensure `%APPDATA%\lucent-obsidian\plugins` exists (with example manifest) and open it in Explorer.
+    OpenPlugins,
+    /// Save / restore multi-monitor window layout preset (`lucent_core::win32::workspaces`).
+    SaveWorkspace,
+    RestoreWorkspace,
     ClearRam,
     Power(PowerAction),
     /// Windows' battery saver on / off.
@@ -943,6 +948,25 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 }
                 host.emit("chat:reply", answer);
             });
+        }
+        Act::OpenPlugins => {
+            match lucent_core::plugins::ensure_plugins_dir() {
+                Ok(dir) => report("open plugins", apps_enum::shell_open(&dir.to_string_lossy(), None)),
+                Err(e) => report("open plugins", Err(e.to_string())),
+            }
+        }
+        Act::SaveWorkspace => {
+            let layout = lucent_core::win32::workspaces::snapshot("Default");
+            if let Ok(raw) = serde_json::to_string(&layout) {
+                let _ = host.db().kv_set("workspace_layout", &raw);
+            }
+        }
+        Act::RestoreWorkspace => {
+            if let Some(raw) = host.db().kv_get("workspace_layout") {
+                if let Ok(layout) = serde_json::from_str::<lucent_core::win32::workspaces::WorkspaceLayout>(&raw) {
+                    let _ = lucent_core::win32::workspaces::restore(&layout);
+                }
+            }
         }
         Act::LocalStatus => {
             let host = host.clone();

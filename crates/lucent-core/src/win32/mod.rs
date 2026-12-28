@@ -48,6 +48,8 @@ pub mod tray_host;
 pub mod win_key;
 pub mod working_set;
 pub mod window_previews;
+pub mod net_info;
+pub mod workspaces;
 
 /// The app's working-set trimmer (src-tauri's `memory::request_trim`, which knows when its dock is busy). The native
 /// app sets none: it has no WebView children to trim.

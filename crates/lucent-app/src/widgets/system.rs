@@ -1074,8 +1074,9 @@ pub(super) fn radio_list(ui: &mut Ui, r: [f32; 4], start: f32, i: usize, on: Opt
                     } else if i == 0 {
                         if let Some(sig) = num(it, "signal") {
                             let pct = sig.clamp(0.0, 100.0);
-                            let label = format!("{}%", pct.round());
-                            let cw = 36.0;
+                            let dbm = lucent_core::win32::net_info::percent_to_rssi(pct.round() as u32);
+                            let label = format!("{}% ({dbm} dBm)", pct.round());
+                            let cw = 84.0;
                             let bx = if cx.rtl { inner[0] } else { inner[0] + inner[2] - cw };
                             let color = super::devices::ring_color(pct, false);
                             ui.label_ltr(&label, TX, 500, bx, cw, ry + 17.0, if cx.rtl { Align::Start } else { Align::End }, color);

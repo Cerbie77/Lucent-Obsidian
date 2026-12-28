@@ -405,6 +405,9 @@ fn power_timer(q: &str, lang: Lang) -> Option<Say> {
 
 /// The commands the text says (none most of the time: an app or file name).
 fn says(q: &str, lang: Lang) -> Vec<Say> {
+    if let Some(res) = lucent_core::calc::eval(q) {
+        return vec![Say { title: format!("= {res}"), act: Act::CopyText(res), confirm: false }];
+    }
     if let Some(timer) = power_timer(q, lang) {
         return vec![timer];
     }
@@ -738,6 +741,10 @@ mod tests {
         all(Act::DarkMode(false), &["mode clair", "désactive le mode sombre", "light mode"]);
         all(Act::MicMute(true), &["coupe le micro", "mute my mic", "mikrofon aus"]);
         all(Act::Dnd(true), &["active ne pas deranger", "turn on do not disturb"]);
+        let c = says("2 + 3 * 4", Lang::En);
+        assert_eq!(c.first().map(|s| s.title.as_str()), Some("= 14"));
+        let u = says("2 gb to mb", Lang::En);
+        assert_eq!(u.first().map(|s| s.title.as_str()), Some("= 2048 MB"));
     }
 
     #[test]
