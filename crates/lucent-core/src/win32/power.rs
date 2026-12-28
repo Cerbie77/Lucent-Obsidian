@@ -175,7 +175,7 @@ pub fn run(action: PowerAction) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::PowerAction;
+    use super::{PowerAction, parse_active_guid, valid_guid};
 
     #[test]
     fn only_known_actions_parse_and_only_restart_shutdown_use_shutdown_exe() {
