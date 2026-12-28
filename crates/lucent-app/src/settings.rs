@@ -1374,6 +1374,27 @@ fn build() -> Table {
             fmt: px,
         },
     );
+    b.row(
+        Label::Bi("Taille des icônes d'app", "App icon size"),
+        None,
+        Ctl::Slider {
+            get: |s| s.icon_scale,
+            set: |s, v| s.icon_scale = v.clamp(70.0, 130.0),
+            min: 70.0,
+            max: 130.0,
+            step: 5.0,
+            fmt: |lang, v| format::percent(lang, v),
+        },
+    );
+    b.row(
+        Label::Bi("Position des icônes système", "System tray edge"),
+        None,
+        seg(&["strip", "left", "right"], |s| s.tray_edge.clone(), |s, v| s.tray_edge = v.into(), |l, v| match v {
+            "left" => lucent_core::i18n::bi(l, "Bord gauche", "Left edge").into(),
+            "right" => lucent_core::i18n::bi(l, "Bord droit", "Right edge").into(),
+            _ => lucent_core::i18n::bi(l, "Avec les apps", "With apps").into(),
+        }),
+    );
     b.row(K("settings.allMonitors"), Some("settings.allMonitorsHint"), toggle!(dock_all_monitors));
     b.row(K("settings.glassAllMonitors"), Some("settings.glassAllMonitorsHint"), toggle!(glass_all_monitors)).show = |s| s.dock_all_monitors;
     b.row(K("settings.stretchFix"), Some("settings.stretchFixHint"), toggle!(stretch_fix));

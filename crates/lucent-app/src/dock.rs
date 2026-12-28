@@ -185,7 +185,7 @@ pub enum Command {
     Unpin(String),
     /// The new `appOrder`.
     SaveOrder(Vec<String>),
-    TrayOrder { order: Vec<String>, compact: String },
+    TrayOrder { order: Vec<String>, compact: String, edge: Option<String> },
     Settings,
     /// Undo the last change to the bar (main.rs keeps the history).
     Undo,
@@ -701,13 +701,21 @@ fn preview_pin_rects(close: [f32; 4], rtl: bool) -> ([f32; 4], [f32; 4]) {
     (dock, start)
 }
 
+/// Computes bar geometry with `dock_width_scale` and `icon_scale` safely applied.
+fn sized_for(settings: &Settings) -> theme::Size {
+    let mut size = theme::size(&settings.size);
+    let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
+    size.pad_x = (size.pad_x * wk).max(2.0);
+    size.gap = (size.gap * wk).max(1.0);
+    let ik = (settings.icon_scale as f32 / 100.0).clamp(0.7, 1.3);
+    size.icon = (size.icon * ik).min((size.height - 6.0) / 1.15).max(14.0);
+    size
+}
+
 impl Dock {
     pub fn new(settings: Settings, lang: Lang) -> Dock {
         let theme = theme::theme(&settings.theme, &settings.accent);
-        let mut size = theme::size(&settings.size);
-        let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
-        size.pad_x = (size.pad_x * wk).max(2.0);
-        size.gap = (size.gap * wk).max(1.0);
+        let size = sized_for(&settings);
         let side = settings.side();
         let mut dock = Dock {
             droplet: Droplet::new(size.height),
@@ -920,12 +928,11 @@ impl Dock {
     /// an open menu closes (its labels and size are stale).
     pub fn apply_settings(&mut self, settings: Settings, lang: Lang) {
         self.theme = theme::theme(&settings.theme, &settings.accent);
-        if settings.size != self.settings.size || (settings.dock_width_scale - self.settings.dock_width_scale).abs() > f64::EPSILON {
-            let mut size = theme::size(&settings.size);
-            let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
-            size.pad_x = (size.pad_x * wk).max(2.0);
-            size.gap = (size.gap * wk).max(1.0);
-            self.size = size;
+        if settings.size != self.settings.size
+            || (settings.dock_width_scale - self.settings.dock_width_scale).abs() > f64::EPSILON
+            || (settings.icon_scale - self.settings.icon_scale).abs() > f64::EPSILON
+        {
+            self.size = sized_for(&settings);
             self.droplet = Droplet::new(self.size.height);
         }
         if lang != self.lang {
@@ -976,9 +983,9 @@ impl Dock {
         }
     }
 
-    /// The strip entries with this frame's widget widths.
+    /// The strip entries with this frame's widget widths, placing `hidden-tray` at the left/right edge when configured.
     fn strip(&self) -> Vec<Strip> {
-        Widgets::strip(&self.layout_items, &self.widgets)
+        let mut out: Vec<Strip> = Widgets::strip(&self.layout_items, &self.widgets)
             .into_iter()
             .filter_map(|e| match e {
                 widgets::StripEntry::Apps => Some(Strip::Apps(self.apps.len())),
@@ -987,7 +994,18 @@ impl Dock {
                     (w > 0.0).then_some(Strip::Widget(k, w))
                 }
             })
-            .collect()
+            .collect();
+        if matches!(self.settings.tray_edge.as_str(), "left" | "right") {
+            if let Some(pos) = out.iter().position(|e| matches!(*e, Strip::Widget(k, _) if self.widgets.items.get(k).is_some_and(|it| it.widget == "hidden-tray"))) {
+                let entry = out.remove(pos);
+                if self.settings.tray_edge == "left" {
+                    out.insert(0, entry);
+                } else {
+                    out.push(entry);
+                }
+            }
+        }
+        out
     }
 
     /// Wheel delta over the dock (`dx`: horizontal, where winit negates Win32 `WM_MOUSEHWHEEL` so right < 0;
@@ -3144,11 +3162,7 @@ impl Dock {
                     self.settings.set_dock_content_height(height);
                 }
                 if self.settings.size != old_size {
-                    let mut size = theme::size(&self.settings.size);
-                    let wk = (self.settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
-                    size.pad_x = (size.pad_x * wk).max(2.0);
-                    size.gap = (size.gap * wk).max(1.0);
-                    self.size = size;
+                    self.size = sized_for(&self.settings);
                     self.droplet = Droplet::new(self.size.height);
                     self.settings.start_button_width = self.kept_start(tiles, b.start) as f64;
                 }

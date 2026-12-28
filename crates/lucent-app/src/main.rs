@@ -2734,9 +2734,12 @@ impl App {
             }
             Command::Launch(t) if t == widgets::act::GAMES_APP => return self.open_settings(event_loop, Some(settings::Tab::Gaming)),
             Command::Undo => return self.undo(event_loop),
-            Command::TrayOrder { order, compact } => {
+            Command::TrayOrder { order, compact, edge } => {
                 let mut next = self.settings.clone();
                 next.app_order = order.clone();
+                if let Some(e) = edge {
+                    next.tray_edge = e.clone();
+                }
                 // Moving a compact tray pin into the app strip must not leave a second copy.
                 next.tray_pinned.retain(|name| name != compact);
                 self.apply_settings(event_loop, next, true);

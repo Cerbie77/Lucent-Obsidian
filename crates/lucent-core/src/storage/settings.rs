@@ -375,6 +375,10 @@ pub struct Settings {
     pub dock_width_scale: f64,
     /// Gap between app icons on the bar, CSS px (0 ..= 24, default 2).
     pub icon_gap: f64,
+    /// Scale of dock app icons relative to bar height (70 ..= 130 %, default 100).
+    pub icon_scale: f64,
+    /// Where the System Tray (`hidden-tray`) sits on the bar: "strip" | "left" | "right".
+    pub tray_edge: String,
     /// Widgets on the bar cannot be dragged, resized, pulled off or removed.
     pub lock_widgets: bool,
     /// The bar's ends, inner rim and Start button cannot be dragged to resize it (Settings still can).
@@ -683,6 +687,8 @@ impl Default for Settings {
             update_prerelease: false,
             dock_width_scale: 100.0,
             icon_gap: 2.0,
+            icon_scale: 100.0,
+            tray_edge: "strip".into(),
             lock_widgets: false,
             lock_bar_size: false,
             font: "Inter".into(),
@@ -965,6 +971,9 @@ impl Settings {
                 });
         if !valid_tray {
             settings.tray_icon_size = "medium".into();
+        }
+        if !matches!(settings.tray_edge.as_str(), "left" | "right") {
+            settings.tray_edge = "strip".into();
         }
         if settings.app_attention_style != "bounce" {
             settings.app_attention_style = "flash".into();

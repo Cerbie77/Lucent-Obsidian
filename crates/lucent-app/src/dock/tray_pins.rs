@@ -102,6 +102,30 @@ impl Dock {
         command
     }
 
+    /// Returns `"left"` or `"right"` when dragging over the far-left or far-right edge zone of the bar.
+    fn tray_edge_drop(&self, p: (f32, f32)) -> Option<&'static str> {
+        let pill = self.screen_pill();
+        if !in_capsule(pill, self.radius(), p) {
+            return None;
+        }
+        let zone = 56.0_f32;
+        if self.side() {
+            if p.1 <= pill[1] + zone {
+                Some("left")
+            } else if p.1 >= pill[1] + pill[3] - zone {
+                Some("right")
+            } else {
+                None
+            }
+        } else if p.0 <= pill[0] + zone {
+            Some("left")
+        } else if p.0 >= pill[0] + pill[2] - zone {
+            Some("right")
+        } else {
+            None
+        }
+    }
+
     fn tray_drop_command(&mut self, press: TrayPress, p: (f32, f32)) -> Option<Command> {
         if !press.dragging {
             if tray::hit(&self.widgets, &self.size, &self.settings.tray_icon_size, self.rtl(), self.unfold(p)).as_deref() == Some(&press.id) {
@@ -116,21 +140,31 @@ impl Dock {
             }
             return None;
         }
-        let slot = self.pin_destination(p)?;
+        let edge = self.tray_edge_drop(p);
+        let slot = self.pin_destination(p);
+        if edge.is_none() && slot.is_none() {
+            return None;
+        }
         let icon = find(&self.widgets.data, &press.id)?;
         let key = format!("{PREFIX}{}|{}", tray::pin_name(icon), press.id);
         // Keep the relative order of hidden pins. Rank only the previously unranked prefix.
         let mut order = self.settings.app_order.clone();
         order.retain(|v| v != &key && !self.stands_for(v, &press.id));
-        for app in self.apps.iter().take(slot) {
-            if app.id != key && !order.contains(&app.id) {
-                order.push(app.id.clone());
+        if let Some(slot) = slot {
+            for app in self.apps.iter().take(slot) {
+                if app.id != key && !order.contains(&app.id) {
+                    order.push(app.id.clone());
+                }
             }
+            let next = self.apps.iter().skip(slot).find(|a| a.id != key);
+            let at = next.and_then(|a| order.iter().position(|v| v == &a.id)).unwrap_or(order.len());
+            order.insert(at, key);
+        } else if edge == Some("left") {
+            order.insert(0, key);
+        } else {
+            order.push(key);
         }
-        let next = self.apps.iter().skip(slot).find(|a| a.id != key);
-        let at = next.and_then(|a| order.iter().position(|v| v == &a.id)).unwrap_or(order.len());
-        order.insert(at, key);
-        Some(Command::TrayOrder { order, compact: tray::pin_name(icon) })
+        Some(Command::TrayOrder { order, compact: tray::pin_name(icon), edge: edge.map(str::to_owned) })
     }
 
     pub(crate) fn tray_dragging(&self) -> bool {
@@ -143,9 +177,25 @@ impl Dock {
 
         let Some(press) = &self.tray_press else { return };
         let icon = find(&self.widgets.data, &press.id);
-        let pinning = self.pin_slot.is_some() && icon.is_some();
+        let edge = self.tray_edge_drop(press.cursor);
+        let pinning = (self.pin_slot.is_some() || edge.is_some()) && icon.is_some();
         let (status, symbol) = if pinning { (GREEN, glyph::CHECK) } else { (RED, glyph::CLOSE) };
-        let pin = i18n::ui(self.lang, "tray.dropPin");
+        if let Some(side) = edge {
+            let pill = self.screen_pill();
+            let bar_r = if self.side() {
+                let ey = if side == "left" { pill[1] + 6.0 } else { pill[1] + pill[3] - 10.0 };
+                [pill[0] + 6.0, ey, pill[2] - 12.0, 4.0]
+            } else {
+                let ex = if side == "left" { pill[0] + 6.0 } else { pill[0] + pill[2] - 10.0 };
+                [ex, pill[1] + 6.0, 4.0, pill[3] - 12.0]
+            };
+            p.quad(Quad::new(bar_r[0], bar_r[1], bar_r[2], bar_r[3], self.theme.accent).radius(2.0));
+        }
+        let pin = match edge {
+            Some("left") => i18n::bi(self.lang, "Ancrer le tray à gauche", "Move System Tray to left edge"),
+            Some("right") => i18n::bi(self.lang, "Ancrer le tray à droite", "Move System Tray to right edge"),
+            _ => i18n::ui(self.lang, "tray.dropPin"),
+        };
         let cancel = i18n::ui(self.lang, "tray.dropCancel");
         let hint = i18n::ui(self.lang, "tray.dragToPin");
         let action = i18n::ui(self.lang, "sysmenu.cancel");
@@ -240,7 +290,7 @@ impl Dock {
     pub(super) fn unpin_tray(&self, id: &str, pin: &str) -> Command {
         let mut order = self.settings.app_order.clone();
         order.retain(|v| !self.stands_for(v, id));
-        Command::TrayOrder { order, compact: pin.to_owned() }
+        Command::TrayOrder { order, compact: pin.to_owned(), edge: None }
     }
 
     /// Reordering currently visible apps must not forget a tray item that is temporarily offline.
