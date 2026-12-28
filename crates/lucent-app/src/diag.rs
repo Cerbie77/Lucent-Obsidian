@@ -48,8 +48,8 @@ fn windows_line() -> String {
     format!("{} {}.{} build {}", v.name(), v.major, v.minor, v.build)
 }
 
-/// « 2560×1440 · 100 % (primary) », one per monitor. Pure.
-pub fn screens_line(monitors: &[Value]) -> String {
+/// One formatted summary line per monitor, e.g. `2560×1440 · 125 % · 144 Hz ★`. Pure.
+pub fn screen_lines(monitors: &[Value]) -> Vec<String> {
     monitors
         .iter()
         .map(|m| {
@@ -62,8 +62,12 @@ pub fn screens_line(monitors: &[Value]) -> String {
             let stretched = m["squeeze"].as_f64().filter(|s| *s != 1.0).map(|s| format!(" · stretched ×{:.2}", 1.0 / s)).unwrap_or_default();
             format!("{}×{}{scale}{stretched}{hz}{bpc}{cs}{nits}{}", r[2], r[3], if m["primary"] == true { " ★" } else { "" })
         })
-        .collect::<Vec<_>>()
-        .join("   ")
+        .collect()
+}
+
+/// « 2560×1440 · 100 % (primary) », one per monitor. Pure.
+pub fn screens_line(monitors: &[Value]) -> String {
+    screen_lines(monitors).join("   ")
 }
 
 /// The summary rows of Settings › About, label and value; read again at most every 2 s.
@@ -80,10 +84,20 @@ pub fn summary(s: &Settings, lang: Lang) -> Vec<(String, String)> {
     let (ws, private) = memory_mb();
     let errors = diagnostics::errors();
     let last = errors.last().map(|e| format!(" · {} {}", e["at"].as_str().unwrap_or_default(), e["message"].as_str().unwrap_or_default())).unwrap_or_default();
+    let screens_label = tr(lang, Text::DiagScreens).to_string();
+    let screens = screen_lines(&diagnostics::monitors());
     let mut rows = vec![
         ("Windows".to_string(), windows_line()),
         ("GPU".to_string(), if gpus.is_empty() { "—".into() } else { format!("{gpus} · DX12") }),
-        (tr(lang, Text::DiagScreens).to_string(), screens_line(&diagnostics::monitors())),
+    ];
+    if screens.is_empty() {
+        rows.push((screens_label, "—".into()));
+    } else {
+        for (i, line) in screens.into_iter().enumerate() {
+            rows.push((if i == 0 { screens_label.clone() } else { String::new() }, line));
+        }
+    }
+    rows.extend([
         (tr(lang, Text::DiagRender).to_string(), format!("{} · {}", s.theme, if s.capture_visible { bi(lang, "instantané", "snapshot") } else { bi(lang, "en direct", "live") })),
         (
             tr(lang, Text::DiagMemory).to_string(),
@@ -92,7 +106,7 @@ pub fn summary(s: &Settings, lang: Lang) -> Vec<(String, String)> {
                 .replace("{private}", &private.to_string()),
         ),
         (tr(lang, Text::DiagErrors).to_string(), format!("{}{last}", errors.len())),
-    ];
+    ]);
     // Masked like the export: a path in an error line never shows the user's folder.
     for r in rows.iter_mut() {
         let mut v = Value::String(std::mem::take(&mut r.1));
@@ -178,6 +192,10 @@ mod tests {
             json!({ "rect": [0, 0, 2560, 1440], "scale": 1.25, "refreshHz": 144, "primary": true }),
             json!({ "rect": [-2560, 0, 2560, 1440], "scale": null, "refreshHz": null, "primary": false }),
         ];
+        assert_eq!(
+            screen_lines(&m),
+            vec!["2560×1440 · 125 % · 144 Hz ★", "2560×1440"]
+        );
         assert_eq!(screens_line(&m), "2560×1440 · 125 % · 144 Hz ★   2560×1440");
     }
 

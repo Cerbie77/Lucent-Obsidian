@@ -2450,6 +2450,13 @@ pub fn wrap_lines(ui: &mut Ui, text: &str, size: f32, w: f32) -> Vec<String> {
     out
 }
 
+/// Label and value column widths for the Diagnostics summary rows.
+fn diag_cols(w: f32) -> (f32, f32) {
+    let lw = 130.0f32.min(w * 0.3);
+    let vw = (w - lw - 12.0).max(60.0);
+    (lw, vw)
+}
+
 /// Pill widths laid out on lines at most `w` wide: (offset, line) per pill, and the number of lines.
 fn wrap(widths: &[f32], w: f32) -> (Vec<(f32, usize)>, usize) {
     let (mut x, mut line) = (0.0f32, 0usize);
@@ -3001,6 +3008,7 @@ impl State {
                 let bw = btn.map_or(0.0, |(l, _)| pill_w(ui, &l.text(lang), false) + 8.0);
                 (tw + bw, PILL_H)
             }
+            Ctl::Custom(Custom::Diagnostics) => (f32::MAX, 0.0),
             Ctl::Custom(k) => (f32::MAX, self.custom_h(k, s, c)),
             Ctl::Cards { values, .. } => (f32::MAX, looks::cards_h(values.len())),
         }
@@ -3018,9 +3026,33 @@ impl State {
                 let widths: Vec<f32> = list.iter().map(|(l, _)| pill_w(ui, &l.text(lang), false)).collect();
                 pills_h(wrap(&widths, w).1)
             }
+            Ctl::Custom(Custom::Diagnostics) => self.diag_h(ui, w, s, c),
             Ctl::Custom(k) => self.custom_h(k, s, c),
             _ => self.natural(ui, row, s, c).1,
         }
+    }
+
+    fn diag_h(&mut self, ui: &mut Ui, w: f32, s: &Settings, c: &Ctx) -> f32 {
+        let (_, vw) = diag_cols(w);
+        let wrap_w = (vw - 8.0).max(40.0);
+        let mut h = 0.0f32;
+        for (_, value) in crate::diag::summary(s, c.lang) {
+            let lines = self.wrap_text(ui, &value, 12.0, wrap_w).len().max(1);
+            h += lines as f32 * 16.0 + 6.0;
+        }
+        let tail = lucent_core::diagnostics::exit_log_tail(5);
+        if !tail.is_empty() {
+            let profile = std::env::var("USERPROFILE").ok();
+            let user = std::env::var("USERNAME").ok();
+            h += 24.0;
+            for line in &tail {
+                let clean = lucent_core::diagnostics::sanitize(line, profile.as_deref(), user.as_deref());
+                let lines = self.wrap_text(ui, &clean, 10.5, (w - 4.0).max(40.0)).len().max(1);
+                h += lines as f32 * 16.0;
+            }
+            h += 4.0;
+        }
+        h + 10.0 + PILL_H
     }
 
     fn custom_h(&self, k: Custom, s: &Settings, c: &Ctx) -> f32 {
@@ -4013,14 +4045,23 @@ impl State {
             }
             Custom::Diagnostics => {
                 let rows = crate::diag::summary(s, lang);
-                let lw = 130.0f32.min(r[2] * 0.3);
-                for (n, (label, value)) in rows.iter().enumerate() {
-                    let cy = r[1] + n as f32 * 22.0 + 11.0;
-                    ui.label(label, 12.0, 500, ui.at(r, 0.0, lw), lw, cy, Align::Start, t.muted);
-                    let vw = r[2] - lw - 12.0;
-                    ui.label(value, 12.0, 500, ui.at(r, lw + 12.0, vw), vw, cy, Align::Start, t.text);
+                let (lw, vw) = diag_cols(r[2]);
+                let wrap_w = (vw - 8.0).max(40.0);
+                let mut y = r[1];
+                for (label, value) in rows {
+                    if !label.is_empty() {
+                        ui.label(&label, 12.0, 500, ui.at(r, 0.0, lw), lw, y + 11.0, Align::Start, t.muted);
+                    }
+                    let lines = self.wrap_text(ui, &value, 12.0, wrap_w);
+                    if lines.is_empty() {
+                        y += 22.0;
+                    } else {
+                        for (i, line) in lines.iter().enumerate() {
+                            ui.label(line, 12.0, 500, ui.at(r, lw + 12.0, vw), vw, y + 11.0 + i as f32 * 16.0, Align::Start, t.text);
+                        }
+                        y += lines.len() as f32 * 16.0 + 6.0;
+                    }
                 }
-                let mut y = r[1] + rows.len() as f32 * 22.0;
                 let tail = lucent_core::diagnostics::exit_log_tail(5);
                 if !tail.is_empty() {
                     let profile = std::env::var("USERPROFILE").ok();
@@ -4028,10 +4069,18 @@ impl State {
                     y += 4.0;
                     ui.label(lucent_core::i18n::bi(lang, "Journal récent (exit.log)", "Recent log (exit.log)"), 11.0, 600, r[0], r[2], y + 8.0, Align::Start, t.muted);
                     y += 20.0;
+                    let log_wrap_w = (r[2] - 4.0).max(40.0);
                     for line in &tail {
                         let clean = lucent_core::diagnostics::sanitize(line, profile.as_deref(), user.as_deref());
-                        ui.label(&clean, 10.5, 400, r[0], r[2], y + 7.0, Align::Start, t.faint);
-                        y += 16.0;
+                        let lines = self.wrap_text(ui, &clean, 10.5, log_wrap_w);
+                        if lines.is_empty() {
+                            y += 16.0;
+                        } else {
+                            for wl in lines {
+                                ui.label(&wl, 10.5, 400, r[0], r[2], y + 7.0, Align::Start, t.faint);
+                                y += 16.0;
+                            }
+                        }
                     }
                     y += 4.0;
                 }
