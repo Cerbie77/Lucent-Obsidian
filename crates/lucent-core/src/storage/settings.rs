@@ -371,7 +371,7 @@ pub struct Settings {
     pub smart_route_mode: String,
     /// Include beta / pre-release GitHub releases when checking for updates.
     pub update_prerelease: bool,
-    /// Horizontal spacing scale for bar content (60 ..= 140 %), useful on full-width bars.
+    /// Horizontal spacing scale for bar content (60 ..= 200 %), useful on full-width bars.
     pub dock_width_scale: f64,
     /// Gap between app icons on the bar, CSS px (0 ..= 24, default 2).
     pub icon_gap: f64,
@@ -780,7 +780,7 @@ impl Default for Settings {
             dim_minimized: true,
             minimized_opacity: DEFAULT_MINIMIZED_OPACITY,
             capture_visible: false,
-            screenshot_dock: false,
+            screenshot_dock: true,
             start_tiles: DEFAULT_START_TILES.map(String::from).to_vec(),
             start_show_windows_settings: true,
             start_show_discord: true,

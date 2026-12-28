@@ -1338,54 +1338,10 @@ fn build() -> Table {
         ),
     );
     b.row(K("settings.adaptiveKeepStretched"), Some("settings.adaptiveKeepStretchedHint"), toggle!(adaptive_keep_stretched)).show = |s| s.adaptive_bar;
-    b.row(K("settings.hideIdleMedia"), Some("settings.hideIdleMediaHint"), toggle!(hide_idle_media));
-    b.row(K("settings.autoBalanceSearch"), Some("settings.autoBalanceSearchHint"), toggle!(auto_balance_search));
     b.row(K("settings.adaptiveSplitStretch"), Some("settings.adaptiveSplitStretchHint"), toggle!(adaptive_split_stretch)).show = |s| s.adaptive_bar;
     b.row(K("settings.dockOffset"), Some("settings.dockOffsetHint"), Ctl::Slider { get: |s| s.dock_offset.min(48.0), set: |s, v| s.dock_offset = v, min: 0.0, max: 48.0, step: 1.0, fmt: px });
     b.row(K("settings.windowGap"), Some("settings.windowGapHint"), Ctl::Slider { get: |s| s.window_gap, set: |s, v| s.window_gap = v, min: 0.0, max: 48.0, step: 1.0, fmt: px }).show =
         |s| s.reserves_space() && s.taskbar_mode != "native";
-    b.row(K("settings.dockHeight"), None, dock_height);
-    b.row(
-        K("settings.dockExtraHeight"),
-        None,
-        Ctl::Slider { get: Settings::dock_extra_height, set: Settings::set_dock_extra_height, min: 0.0, max: MAX_BAR_EXTRA, step: 1.0, fmt: px },
-    );
-    b.row(
-        Label::Bi("Largeur et espacement du contenu", "Content width / spacing"),
-        None,
-        Ctl::Slider {
-            get: |s| s.dock_width_scale,
-            set: |s, v| s.dock_width_scale = v.clamp(60.0, 200.0),
-            min: 60.0,
-            max: 200.0,
-            step: 5.0,
-            fmt: |lang, v| format::percent(lang, v),
-        },
-    );
-    b.row(
-        Label::Bi("Espace entre les icônes", "Icon spacing"),
-        None,
-        Ctl::Slider {
-            get: |s| s.icon_gap,
-            set: |s, v| s.icon_gap = v.clamp(0.0, 24.0),
-            min: 0.0,
-            max: 24.0,
-            step: 1.0,
-            fmt: px,
-        },
-    );
-    b.row(
-        Label::Bi("Taille des icônes d'app", "App icon size"),
-        None,
-        Ctl::Slider {
-            get: |s| s.icon_scale,
-            set: |s, v| s.icon_scale = v.clamp(70.0, 130.0),
-            min: 70.0,
-            max: 130.0,
-            step: 5.0,
-            fmt: |lang, v| format::percent(lang, v),
-        },
-    );
     b.row(
         Label::Bi("Position des icônes système", "System tray edge"),
         None,
@@ -1402,6 +1358,8 @@ fn build() -> Table {
     b.row(K("settings.hideMaximized"), None, toggle!(hide_on_maximized));
     b.row(K("settings.keepOtherScreens"), Some("settings.keepOtherScreensHint"), toggle!(keep_other_screens)).show = |s| s.dock_all_monitors && s.game_mode;
     b.row(Label::Bi("Profils de navigateur séparés", "Separate browser profiles"), None, toggle!(separate_browser_profiles));
+
+    b.sec(Label::Bi("Animations des fenêtres", "Window animations"), None);
     b.row(K("settings.macosWindowAnimation"), Some("settings.macosWindowAnimationHint"), toggle!(macos_window_animation));
     b.row(
         K("settings.windowAnimationStyle"),
@@ -1415,6 +1373,8 @@ fn build() -> Table {
         seg(&["fast", "normal", "smooth"], |s| s.window_animation_speed.clone(), |s, v| s.window_animation_speed = v.into(), |l, v| dk(l, &format!("anim.speed.{v}"), v)),
     )
     .show = |s| s.macos_window_animation;
+    b.row(K("settings.hideIdleMedia"), Some("settings.hideIdleMediaHint"), toggle!(hide_idle_media));
+    b.row(K("settings.autoBalanceSearch"), Some("settings.autoBalanceSearchHint"), toggle!(auto_balance_search));
 
     b.sec(K("settings.taskbar"), Some("settings.taskbarDesc"));
     b.row(
@@ -1477,6 +1437,7 @@ fn build() -> Table {
         ),
     )
     .show = |s| s.launch_at_login;
+    b.sec(Native(Text::Shortcuts), None);
     // One lone Win press cannot do both.
     b.row(
         K("settings.winKeyMenu"),
@@ -1499,12 +1460,67 @@ fn build() -> Table {
     b.row(K("settings.adminKeys"), Some("settings.adminKeysHint"), toggle!(admin_keys)).show = |s| s.alt_tab || s.win_key_menu;
     b.row(K("settings.searchHotkey"), Some("settings.searchHotkeyHint"), toggle!(search_hotkey));
     b.row(K("settings.winKeyOpensSearch"), Some("settings.winKeyOpensSearchHint"), toggle!(win_key_opens_search));
+    b.row(K("settings.restoreNow"), Some("settings.restoreNowHint"), Ctl::Info(|_| "Ctrl + Alt + Shift + R".into(), None));
 
     // ------------------------------------------------ Appearance
     b.tab = Tab::Appearance;
     b.sec(Label::Screens, None);
     b.row(Label::PerScreen, None, toggle!(bars_per_screen));
     b.row(Label::None, None, Ctl::Custom(Custom::Screens));
+    b.sec(Label::Bi("Taille, échelle et espacement", "Size, scaling & spacing"), None);
+    b.row(
+        K("settings.size"),
+        None,
+        seg(
+            DOCK_SIZE_PRESETS,
+            |s| s.size.split_once('/').map_or(s.size.as_str(), |(size, _)| size).into(),
+            set_dock_size_preset,
+            |l, v| dk(l, &format!("size.{v}"), v),
+        ),
+    );
+    b.row(K("settings.dockHeight"), None, dock_height);
+    b.row(
+        K("settings.dockExtraHeight"),
+        None,
+        Ctl::Slider { get: Settings::dock_extra_height, set: Settings::set_dock_extra_height, min: 0.0, max: MAX_BAR_EXTRA, step: 1.0, fmt: px },
+    );
+    b.row(
+        Label::Bi("Largeur et espacement du contenu", "Content width / spacing"),
+        None,
+        Ctl::Slider {
+            get: |s| s.dock_width_scale,
+            set: |s, v| s.dock_width_scale = v.clamp(60.0, 200.0),
+            min: 60.0,
+            max: 200.0,
+            step: 5.0,
+            fmt: |lang, v| format::percent(lang, v),
+        },
+    );
+    b.row(
+        Label::Bi("Espace entre les icônes", "Icon spacing"),
+        None,
+        Ctl::Slider {
+            get: |s| s.icon_gap,
+            set: |s, v| s.icon_gap = v.clamp(0.0, 24.0),
+            min: 0.0,
+            max: 24.0,
+            step: 1.0,
+            fmt: px,
+        },
+    );
+    b.row(
+        Label::Bi("Taille des icônes d'app", "App icon size"),
+        None,
+        Ctl::Slider {
+            get: |s| s.icon_scale,
+            set: |s, v| s.icon_scale = v.clamp(70.0, 130.0),
+            min: 70.0,
+            max: 130.0,
+            step: 5.0,
+            fmt: |lang, v| format::percent(lang, v),
+        },
+    );
+    b.row(K("settings.lockBarSize"), Some("settings.lockBarSizeHint"), toggle!(lock_bar_size));
     b.sec(K("settings.barColor"), Some("settings.barColorDesc"));
     b.row(
         K("settings.barRamps"),
@@ -1585,17 +1601,7 @@ fn build() -> Table {
             dot: Some(|v| theme::hex(v).unwrap_or([0.5, 0.5, 0.5, 1.0])),
         },
     );
-    b.row(
-        K("settings.size"),
-        None,
-        seg(
-            DOCK_SIZE_PRESETS,
-            |s| s.size.split_once('/').map_or(s.size.as_str(), |(size, _)| size).into(),
-            set_dock_size_preset,
-            |l, v| dk(l, &format!("size.{v}"), v),
-        ),
-    );
-    b.row(K("settings.dockHeight"), None, dock_height);
+    b.sec(Label::Bi("Icônes et surbrillances", "Icons & highlights"), None);
     b.row(K("sysmenu.bulge"), Some("sysmenu.bulgeHint"), toggle!(glass_bulge));
     b.row(K("settings.iconMagnify"), Some("settings.iconMagnifyHint"), toggle!(icon_magnify));
     b.row(K("settings.iconMagnifyInPlace"), Some("settings.iconMagnifyInPlaceHint"), toggle!(icon_magnify_in_place)).show = |s| s.icon_magnify;
@@ -1607,6 +1613,7 @@ fn build() -> Table {
     b.row(K("settings.minimizedOpacity"), None, Ctl::Slider { get: |s| s.minimized_opacity, set: |s, v| s.minimized_opacity = v, min: 0.2, max: 1.0, step: 0.04, fmt: pct }).show = |s| s.dim_minimized;
     b.row(K("sysmenu.clear"), Some("settings.clearHint"), toggle!(clear_mode));
     b.row(K("settings.barOutline"), None, toggle!(bar_outline));
+    b.sec(Label::Bi("Captures d'écran", "Screenshots & capture"), None);
     b.row(K("sysmenu.captureVisible"), Some("sysmenu.captureVisibleHint"), toggle!(capture_visible));
     b.row(K("settings.screenshotDock"), Some("settings.screenshotDockHint"), toggle!(screenshot_dock)).show = |s| !s.capture_visible;
     b.sec(K("settings.startTiles"), Some("settings.startTilesDesc"));
@@ -1692,6 +1699,7 @@ fn build() -> Table {
             fmt: |_, v| format!("{} ms", v.round() as u32),
         },
     );
+    b.sec(Label::Bi("Matériel, alimentation et audio", "Hardware, power & audio"), None);
     b.row(
         Label::Bi("Mode d'alimentation en jeu", "Power plan while gaming"),
         None,
@@ -1703,10 +1711,11 @@ fn build() -> Table {
         }),
     );
     b.row(Label::Bi("Sortie audio en jeu", "Game audio output"), None, Ctl::Custom(Custom::GameAudio));
-    b.row(Label::Bi("Toujours traiter comme jeu (.exe)", "Always treat as game (.exe list)"), None, text!("game.exe, sim.exe", game_include_exes));
-    b.row(Label::Bi("Ne jamais traiter comme jeu (.exe)", "Never treat as game (.exe list)"), None, text!("vlc.exe, obs64.exe", game_exclude_exes));
     b.row(Label::Bi("Écran principal actif", "Active primary display"), None, Ctl::Info(game_display_info, None));
     b.row(Label::Bi("Capteurs matériels", "Hardware sensors"), None, Ctl::Info(game_sensors_info, None));
+    b.sec(Label::Bi("Détection des jeux (.exe)", "Game detection (.exe)"), None);
+    b.row(Label::Bi("Toujours traiter comme jeu (.exe)", "Always treat as game (.exe list)"), None, text!("game.exe, sim.exe", game_include_exes));
+    b.row(Label::Bi("Ne jamais traiter comme jeu (.exe)", "Never treat as game (.exe list)"), None, text!("vlc.exe, obs64.exe", game_exclude_exes));
 
     b.tab = Tab::Widgets;
     b.sec(K("settings.addWidgets"), Some("settings.addWidgetsDesc"));
@@ -1714,20 +1723,21 @@ fn build() -> Table {
     b.row(Label::None, None, Ctl::Actions(&[(K("menu.addWidgets"), Cmd::Picker)]));
     b.sec(K("settings.dock"), None);
     b.row(K("settings.lockWidgets"), Some("settings.lockWidgetsHint"), toggle!(lock_widgets));
-    b.row(K("settings.lockBarSize"), Some("settings.lockBarSizeHint"), toggle!(lock_bar_size));
     b.row(K("settings.aiSymbols"), Some("settings.aiSymbolsHint"), toggle!(ai_symbols));
     b.row(K("settings.aiColors"), Some("settings.aiColorsHint"), toggle!(ai_colors));
-    b.row(K("settings.dynamicNotch"), Some("settings.dynamicNotchHint"), toggle!(dynamic_notch));
-    b.row(Label::Bi("Verrouiller l'encoche (seuls le cadenas et les boutons de musique restent cliquables)", "Lock the notch (only its padlock and music buttons stay clickable)"), None, toggle!(notch_locked)).show = |s| s.dynamic_notch;
-    b.row(Label::Bi("Masquer l'encoche quand le curseur n'est pas dessus", "Hide the notch when the cursor is not on it"), None, toggle!(notch_auto_hide)).show = |s| s.dynamic_notch;
-    b.row(K("settings.notchClock"), None, toggle!(notch_clock)).show = |s| s.dynamic_notch;
-    b.row(Label::Bi("Encoche en verre dans les jeux", "Glass notch over games"), None, toggle!(notch_game_glass)).show = |s| s.dynamic_notch && matches!(s.theme.as_str(), "liquid-glass" | "matte-glass");
     b.row(K("settings.appsScope"), Some("settings.appsScopeHint"), seg(&["all", "monitor"], |s| s.apps_scope.clone(), |s, v| s.apps_scope = v.into(), |l, v| dk(l, &format!("settings.appsScope.{v}"), v)));
     b.row(
         K("settings.appsMax"),
         Some("settings.appsMaxHint"),
         seg(&["0", "4", "6", "8", "10", "12"], |s| s.apps_max.to_string(), |s, v| s.apps_max = v.parse().unwrap_or(0), |l, v| if v == "0" { tr(l, "settings.appsMax.all").into() } else { v.into() }),
     );
+    b.sec(Label::Bi("Encoche dynamique", "Dynamic Notch"), None);
+    b.row(K("settings.dynamicNotch"), Some("settings.dynamicNotchHint"), toggle!(dynamic_notch));
+    b.row(Label::Bi("Verrouiller l'encoche (seuls le cadenas et les boutons de musique restent cliquables)", "Lock the notch (only its padlock and music buttons stay clickable)"), None, toggle!(notch_locked)).show = |s| s.dynamic_notch;
+    b.row(Label::Bi("Masquer l'encoche quand le curseur n'est pas dessus", "Hide the notch when the cursor is not on it"), None, toggle!(notch_auto_hide)).show = |s| s.dynamic_notch;
+    b.row(K("settings.notchClock"), None, toggle!(notch_clock)).show = |s| s.dynamic_notch;
+    b.row(Label::Bi("Encoche en verre dans les jeux", "Glass notch over games"), None, toggle!(notch_game_glass)).show = |s| s.dynamic_notch && matches!(s.theme.as_str(), "liquid-glass" | "matte-glass");
+    b.sec(Label::Bi("Zone de notification et son", "System tray & bar audio"), None);
     b.row(K("settings.barSounds"), Some("settings.barSoundsHint"), toggle!(bar_sounds));
     b.row(K("settings.launchSound"), Some("settings.launchSoundHint"), toggle!(launch_sound));
     b.row(K("settings.barScrollVolume"), Some("settings.barScrollVolumeHint"), toggle!(bar_scroll_volume));
@@ -1915,8 +1925,6 @@ fn build() -> Table {
     b.tab = Tab::Accounts;
     b.sec(K("settings.aiLimits"), Some("settings.keysNotice"));
     b.row(K("settings.localCli"), Some("settings.localCliHint"), toggle!(providers.use_local_cli_credentials));
-    b.row(Label::Bi("Clé Admin Cursor (suivi équipe uniquement)", "Cursor Team Admin key (usage only)"), None, Ctl::Secret("cursor_api_key"));
-    b.row(Label::Bi("Clé API Kimi / Moonshot (solde uniquement)", "Kimi / Moonshot API key (balance only)"), None, Ctl::Secret("kimi_api_key"));
     for (name, fields, note) in AI_ACCOUNTS {
         b.sec(Raw(name), note);
         if let Some(button) = sign_in_button(name) {
@@ -1941,6 +1949,9 @@ fn build() -> Table {
             b.row(Label::None, None, Ctl::Info(minimax_status, None));
         }
     }
+    b.sec(Label::Bi("Clés de suivi / solde uniquement", "Usage & balance keys"), None);
+    b.row(Label::Bi("Clé Admin Cursor (suivi équipe uniquement)", "Cursor Team Admin key (usage only)"), None, Ctl::Secret("cursor_api_key"));
+    b.row(Label::Bi("Clé API Kimi / Moonshot (solde uniquement)", "Kimi / Moonshot API key (balance only)"), None, Ctl::Secret("kimi_api_key"));
     b.sec(K("settings.otherAccounts"), None);
     for (name, fields, note) in OTHER_ACCOUNTS {
         b.sec(Raw(name), note);
@@ -2021,15 +2032,11 @@ fn build() -> Table {
             placeholder: "settings.keywordsPlaceholder",
         }),
     );
-    b.sec(K("settings.testing"), None);
-    b.row(K("settings.resetHistory"), Some("settings.resetHistoryHint"), Ctl::Actions(&[(K("common.reset"), Cmd::ResetHistory)]));
     b.sec(Label::Bi("Profils contextuels automatiques", "Context-aware profiles"), None);
     b.row(Label::Bi("Activer les profils automatiques", "Enable automatic profile rules"), None, toggle!(auto_profiles_enabled));
     b.row(Label::None, None, Ctl::Custom(Custom::Profiles));
-    b.sec(Native(Text::Shortcuts), None);
-    b.row(K("settings.winKeyMenu"), None, Ctl::Info(|_| "Win".into(), None));
-    b.row(K("settings.searchHotkey"), None, Ctl::Info(|_| "Alt + Space".into(), None));
-    b.row(K("settings.restoreNow"), Some("settings.restoreNowHint"), Ctl::Info(|_| "Ctrl + Alt + Shift + R".into(), None));
+    b.sec(K("settings.testing"), None);
+    b.row(K("settings.resetHistory"), Some("settings.resetHistoryHint"), Ctl::Actions(&[(K("common.reset"), Cmd::ResetHistory)]));
 
     // ------------------------------------------------ Advanced
     b.tab = Tab::Advanced;
@@ -2047,16 +2054,17 @@ fn build() -> Table {
     b.row(K("settings.gpuActive"), None, Ctl::Info(|_| crate::diag::gpu_line(), None));
     b.sec(K("settings.setupGuide"), Some("settings.setupGuideHint"));
     b.row(Label::None, None, Ctl::Actions(&[(K("settings.replaySetup"), Cmd::Wizard)]));
-    b.sec(K("settings.testing"), None);
-    b.row(K("settings.simulation"), Some("settings.simulationHint"), toggle!(simulation));
-    b.row(K("settings.dnd"), Some("settings.dndHint"), toggle!(do_not_disturb));
+    b.sec(Label::Bi("Extensions et dispositions", "Plugins & workspace layouts"), None);
+    b.row(Label::Bi("Extensions widgets locales", "Local widget plugins"), None, Ctl::Actions(&[(Label::Bi("Ouvrir le dossier…", "Open plugins folder…"), Cmd::OpenPlugins)]));
+    b.row(Label::Bi("Disposition des fenêtres", "Window workspace layout"), None, Ctl::Actions(&[(Label::Bi("Enregistrer", "Save layout"), Cmd::SaveWorkspace), (Label::Bi("Restaurer", "Restore layout"), Cmd::RestoreWorkspace)]));
     b.sec(K("settings.data"), None);
     b.row(K("settings.pollMinutes"), None, Ctl::Text(number!("5", 1, 120, u32, providers.poll_minutes)));
     b.row(K("settings.storage"), Some("settings.storageHint"), Ctl::Info(|_| data_dir(), Some((K("report.open"), Cmd::DataFolder))));
-    b.row(Label::Bi("Extensions widgets locales", "Local widget plugins"), None, Ctl::Actions(&[(Label::Bi("Ouvrir le dossier…", "Open plugins folder…"), Cmd::OpenPlugins)]));
-    b.row(Label::Bi("Disposition des fenêtres", "Window workspace layout"), None, Ctl::Actions(&[(Label::Bi("Enregistrer", "Save layout"), Cmd::SaveWorkspace), (Label::Bi("Restaurer", "Restore layout"), Cmd::RestoreWorkspace)]));
     // shortcut: the capture status is the core's English diagnostic line, as in the Tauri app.
     b.row(K("settings.glassCapture"), Some("settings.glassCaptureHint"), Ctl::Info(|_| graphics::status(), None));
+    b.sec(K("settings.testing"), None);
+    b.row(K("settings.simulation"), Some("settings.simulationHint"), toggle!(simulation));
+    b.row(K("settings.dnd"), Some("settings.dndHint"), toggle!(do_not_disturb));
     b.sec(K("settings.safety"), None);
     b.row(K("settings.restoreNow"), Some("settings.restoreNowHint"), Ctl::Actions(&[(K("common.restore"), Cmd::Restore)]));
     b.row(K("settings.restoreQuit"), None, Ctl::Actions(&[(K("common.quit"), Cmd::Quit)]));
