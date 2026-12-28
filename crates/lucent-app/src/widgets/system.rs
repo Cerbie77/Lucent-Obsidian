@@ -182,7 +182,10 @@ pub fn battery_glyph(s: Option<&Value>) -> char {
 
 /// Icon + value capsule width (`WidgetCard fit="value"`: 4 px 8 px padding, 16 px icon, 8 px gap).
 pub fn fit_width(m: &mut dyn Measure, widest: &str, size: &Size) -> f32 {
-    8.0 + 16.0 + 8.0 + text_w(m, widest, size.font, 600) + 8.0 + 2.0
+    let ws = size.width_scale.clamp(0.6, 2.0);
+    let pad = (8.0 * ws).clamp(4.0, 20.0);
+    let gap = (8.0 * ws).clamp(4.0, 18.0);
+    pad + 16.0 + gap + text_w(m, widest, size.font, 600) + pad + 2.0
 }
 
 /// « Libérer la RAM »: the trim runs on a worker; the button says what was freed for 4 s.

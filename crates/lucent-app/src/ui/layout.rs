@@ -91,7 +91,7 @@ pub fn app_icon(size: &Size) -> f32 {
 }
 
 pub fn slot_width(size: &Size) -> f32 {
-    app_icon(size) + 4.0
+    app_icon(size) + (4.0 * size.width_scale.clamp(0.6, 2.0)).clamp(2.0, 16.0)
 }
 
 pub const SLOT_GAP: f32 = 2.0;

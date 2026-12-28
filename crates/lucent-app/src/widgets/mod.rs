@@ -125,14 +125,15 @@ pub fn ls(d: f32) -> f32 {
 
 pub fn unit(size: &Size) -> f32 {
     let h = size.height - size.extra;
-    match h as u32 {
+    let base = match h as u32 {
         34 => 76.0,
         40 => 86.0,
         48 => 100.0,
         58 => 116.0,
         // A dragged scale: the presets' line.
         _ => 16.0 + 1.75 * h,
-    }
+    };
+    base * size.width_scale.clamp(0.6, 2.0)
 }
 
 /// `calc(var(--lb-unit) * n + var(--lb-gap) * (n - 1))`.
@@ -1089,11 +1090,15 @@ mod tests {
 
     #[test]
     fn spans_follow_the_unit_grid() {
-        let s = crate::ui::theme::size("medium");
+        let mut s = crate::ui::theme::size("medium");
         assert_eq!(span_width(&s, Span::One), 100.0);
         assert_eq!(span_width(&s, Span::Two), 206.0);
         assert_eq!(span_width(&s, Span::Three), 312.0);
         assert_eq!(card_radius(22.0, &s), 16.0);
+        s.width_scale = 0.6;
+        assert_eq!(span_width(&s, Span::One), 60.0);
+        s.width_scale = 1.5;
+        assert_eq!(span_width(&s, Span::One), 150.0);
     }
 
     #[test]

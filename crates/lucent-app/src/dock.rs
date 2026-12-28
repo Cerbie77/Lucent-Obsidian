@@ -704,11 +704,14 @@ fn preview_pin_rects(close: [f32; 4], rtl: bool) -> ([f32; 4], [f32; 4]) {
 /// Computes bar geometry with `dock_width_scale` and `icon_scale` safely applied.
 fn sized_for(settings: &Settings) -> theme::Size {
     let mut size = theme::size(&settings.size);
-    let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 1.4);
+    let wk = (settings.dock_width_scale as f32 / 100.0).clamp(0.6, 2.0);
     size.pad_x = (size.pad_x * wk).max(2.0);
     size.gap = (size.gap * wk).max(1.0);
+    size.width_scale = wk;
     let ik = (settings.icon_scale as f32 / 100.0).clamp(0.7, 1.3);
-    size.icon = (size.icon * ik).min((size.height - 6.0) / 1.15).max(14.0);
+    // Keep 1 px of air plus the 3 px running dot inside the bar at any height.
+    let max_icon = ((size.height - 8.0).max(14.0)) / 1.15;
+    size.icon = (size.icon * ik).min(max_icon).max(14.0);
     size
 }
 
@@ -1806,7 +1809,7 @@ impl Dock {
     fn fit_layout(&mut self, start_w: f32, strip: &[layout::Strip], empty_w: f32) -> layout::DockLayout {
         let icon_gap = self.settings.icon_gap.clamp(0.0, 24.0) as f32;
         let mut l = layout::dock_with_gap(&self.size, start_w, self.settings.start_slot as usize, strip, empty_w, self.rtl(), icon_gap);
-        if (self.settings.full_width || self.full > 0.5) && !self.side() && self.window.0 > l.width + 1.0 {
+        if (self.settings.full_bar() || self.full > 0.5) && !self.side() && self.window.0 > l.width + 1.0 {
             let spacers: Vec<usize> = strip
                 .iter()
                 .filter_map(|e| match *e {

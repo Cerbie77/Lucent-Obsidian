@@ -1351,13 +1351,13 @@ fn build() -> Table {
         Ctl::Slider { get: Settings::dock_extra_height, set: Settings::set_dock_extra_height, min: 0.0, max: MAX_BAR_EXTRA, step: 1.0, fmt: px },
     );
     b.row(
-        Label::Bi("Espacement horizontal (largeur)", "Content width / spacing"),
+        Label::Bi("Largeur et espacement du contenu", "Content width / spacing"),
         None,
         Ctl::Slider {
             get: |s| s.dock_width_scale,
-            set: |s, v| s.dock_width_scale = v.clamp(60.0, 140.0),
+            set: |s, v| s.dock_width_scale = v.clamp(60.0, 200.0),
             min: 60.0,
-            max: 140.0,
+            max: 200.0,
             step: 5.0,
             fmt: |lang, v| format::percent(lang, v),
         },
