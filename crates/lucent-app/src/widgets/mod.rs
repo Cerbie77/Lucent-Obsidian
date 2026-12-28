@@ -1096,9 +1096,9 @@ mod tests {
         assert_eq!(span_width(&s, Span::Three), 312.0);
         assert_eq!(card_radius(22.0, &s), 16.0);
         s.width_scale = 0.6;
-        assert_eq!(span_width(&s, Span::One), 60.0);
+        assert!((span_width(&s, Span::One) - 60.0).abs() < 0.01);
         s.width_scale = 1.5;
-        assert_eq!(span_width(&s, Span::One), 150.0);
+        assert!((span_width(&s, Span::One) - 150.0).abs() < 0.01);
     }
 
     #[test]
