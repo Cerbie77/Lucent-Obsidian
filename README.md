@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.35`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
+- **This fork (`v3.0.36`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -25,7 +25,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## All Improvements & Fixes in This Fork (`v3.0.35`)
+## All Improvements & Fixes in This Fork (`v3.0.36`)
 
 Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
@@ -36,7 +36,7 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **Window snap menu**: right-clicking a running dock app adds **Snap left**, **Snap right**, **Snap top**, **Snap bottom**, **Maximize**, **Center**, and **Move to next monitor** actions targeting the monitor work area.
 - **Search palette power timers**: type `shutdown in 30 min`, `restart in 15`, or `cancel timer` in Search with confirmation before scheduling.
 - **Scheduled shutdown, restart & sleep timers** *(extends upstream #289)*: Power menu options for **Shut down / Restart in 15 min, 30 min, or 1 hr** (`shutdown.exe /s|/r /t <secs>`), **Cancel timer** (`shutdown.exe /a`) with a live remaining countdown, toast warnings at 5 min and 1 min remaining, plus `sleep in N min` via Search.
-- **Content width, Icon spacing & flex Spacer**: adds **`Content width / spacing`** (`60%` to `140%`) and **`Icon spacing`** (`0 px` to `24 px`) sliders right beneath **Dock height**, and automatically expands **Spacer** widgets on full-width bars so trailing items (like **Clock**) sit flush against the right edge of ultrawide monitors.
+- **Content width, Icon spacing & flex Spacer**: adds **`Content Width / Spacing`** (`60%` to `200%`, scaling widget tile widths, compact metric padding/gaps, app slot padding, and bar padding/gaps without changing bar height) and **`Icon Spacing`** (`0 px` to `24 px`) sliders inside **Liquid Glass > Size & Scaling**, safely clamps **`App Icon Size`** (`70%` to `130%`) so the running dot never clips the bar edge, and expands **Spacer** widgets on full-width/adaptive bars (`full_bar()`) so trailing items (like **Clock**) sit flush against the right edge of ultrawide monitors.
 - **Bluetooth battery percentage** *(upstream #302)*: connected devices in the Bluetooth device list display color-coded battery percentages when Windows reports a level.
 - **Wi-Fi signal percentage**: available Wi-Fi networks in the Wi-Fi list display color-coded signal percentages.
 - **Opt-in separate browser profiles** *(upstream #286)*: new **Separate browser profiles** setting (off by default to preserve existing pins) splits Chromium profile AUMIDs (e.g. `Chrome.Profile2`, `MSEdge.UserData.Profile1`) into distinct taskbar icons.
@@ -52,6 +52,8 @@ Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG
 - **One-click pin on hover**: hovering any app in the Start menu (**All apps** rows, search results, or pinned tiles) or hovering a running app's taskbar preview card reveals quick **Pin to taskbar** and **Pin / Unpin Start** icon buttons so you can pin items without right-clicking.
 - **Command Palette calculator, unit converter & Wi-Fi dBm**: Search (`Alt + Space`) now evaluates safe arithmetic (`2 + 3 * 4`, `sqrt(144)`, `2^10`) and unit conversions (`10 km to mi`, `32 f in c`, `2 gb to mb`) and copies results on Enter; the Wi-Fi list displays estimated RSSI in dBm alongside signal %.
 - **Plugin SDK, workspaces, profiles, Mini-HUD & HDR glass**: adds `%APPDATA%\lucent-obsidian\plugins\<id>\manifest.json` discovery (**Settings > Advanced > Local widget plugins**), multi-monitor window layout **Save layout / Restore layout**, live **Context-aware profiles** editor under **Settings > Automations** (**+ Battery Eco**, **+ Night Desk**, **+ AC Perf**), an opt-in **Gaming Mini-HUD** strip in the Dynamic Notch (`game_mini_hud`), an HDR soft-shoulder tone-mapping knee in `glass.wgsl` (`set_hdr_knee`), bounded `WorkerPool`, **Copy / Paste preset JSON** shareable bundle buttons under **Settings > Modules**, and an opt-in local AI tool registry with confirmation flags.
+- **Settings sub-menus, Title Case & screenshot default**: adds sub-menu pill bars across **Dock & Taskbar** (`Dock & Behavior` | `System & Shortcuts`), **Liquid Glass** (`Look & Glass` | `Size & Scaling` | `Icons & Capture` | `Start Menu`), **Gaming** (`Launcher` | `Performance`), **Widgets** (`Bar & Notch` | `Time & Weather` | `Quick Toggles`), and **AI Chat** (`Cloud & Routing` | `Local AI & Dictation`) with automatic search jumping; reorganizes duplicate and buried controls into clear cards; applies consistent Title Case across English headers and menu items; and enables **Show the Bar in Screenshots** (`screenshot_dock`) by default so fresh installs keep the bar visible in Print Screen, Win+Shift+S, and Snipping Tool.
+- **Diagnostics multi-monitor wrapping**: displays one monitor per row inside **Settings > About > Diagnostics** and wraps long values and `exit.log` lines cleanly instead of clipping off the right edge.
 - **Node.js 24 CI & optional Authenticode signing**: upgrades GitHub Actions to `checkout@v7`, `upload-artifact@v7`, and `download-artifact@v8`, and adds optional `signtool.exe` Authenticode signing (`SIGNTOOL_PFX_B64`) in `scripts/build-release.ps1` and `.github/workflows/release.yml`.
 - **Smart model routing (`chat.rs`, `settings.rs`)**: adds a pure zero-cost request router (`Off`, `Quality first`, `Local first`) with privacy-sensitive prompt detection (forcing local models when available), complexity escalation to top `ARENA` models at high effort, and unit tests.
 
