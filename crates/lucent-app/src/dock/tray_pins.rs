@@ -102,10 +102,10 @@ impl Dock {
         command
     }
 
-    /// Returns `"left"` or `"right"` when dragging over the far-left or far-right edge zone of the bar.
+    /// Returns `"left"` or `"right"` when dragging over the far-left or far-right edge zone of the bar (outside app slots).
     fn tray_edge_drop(&self, p: (f32, f32)) -> Option<&'static str> {
         let pill = self.screen_pill();
-        if !in_capsule(pill, self.radius(), p) {
+        if !in_capsule(pill, self.radius(), p) || self.pin_destination(p).is_some() {
             return None;
         }
         let zone = 56.0_f32;

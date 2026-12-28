@@ -41,7 +41,7 @@ fn tray_drag_inserts_between_apps_on_each_edge_in_both_reading_directions() {
             assert!(frame.texts.iter().any(|t| t.text == "Esc"));
             assert!(frame.texts.iter().any(|t| t.text == widgets::ui::glyph::CHECK.to_string()));
             assert!(!frame.acts.iter().any(|a| matches!(a, Act::Tray(..))));
-            let Some(Command::TrayOrder { order, compact }) = d.pointer_up(Button::Left, gap, &mut Fixed, 1.0) else { panic!("no drop at {position} {lang:?}") };
+            let Some(Command::TrayOrder { order, compact, .. }) = d.pointer_up(Button::Left, gap, &mut Fixed, 1.0) else { panic!("no drop at {position} {lang:?}") };
             assert_eq!(compact, "chat");
             assert_eq!(order, ["a", ID]);
             assert!(!d.holds_pointer() && d.pin_marker().is_none());
