@@ -419,6 +419,7 @@ impl Row {
 #[derive(Clone, Copy)]
 struct Sec {
     tab: Tab,
+    sub: u8,
     title: Label,
     desc: Option<&'static str>,
 }
@@ -433,8 +434,34 @@ const LAUNCHER_KEY: &str = "settings.launcher";
 const GAME_COLS: usize = 6;
 const GAME_H: f32 = 98.0;
 
-fn is_launcher(sec: &Sec) -> bool {
-    matches!(sec.title, Label::Key(LAUNCHER_KEY))
+fn sub_tabs(tab: Tab, lang: Lang) -> Vec<String> {
+    let bi = lucent_core::i18n::bi;
+    match tab {
+        Tab::General => vec![
+            bi(lang, "Dock et comportement", "Dock & Behavior").into(),
+            bi(lang, "Système et raccourcis", "System & Shortcuts").into(),
+        ],
+        Tab::Appearance => vec![
+            bi(lang, "Style et verre", "Look & Glass").into(),
+            bi(lang, "Taille et échelle", "Size & Scaling").into(),
+            bi(lang, "Icônes et captures", "Icons & Capture").into(),
+            bi(lang, "Menu Démarrer", "Start Menu").into(),
+        ],
+        Tab::Gaming => vec![
+            tr(lang, LAUNCHER_KEY).into(),
+            bi(lang, "Performances", "Performance").into(),
+        ],
+        Tab::Widgets => vec![
+            bi(lang, "Barre et encoche", "Bar & Notch").into(),
+            bi(lang, "Heure et météo", "Time & Weather").into(),
+            bi(lang, "Actions rapides", "Quick Toggles").into(),
+        ],
+        Tab::AiChat => vec![
+            bi(lang, "Cloud et routage", "Cloud & Routing").into(),
+            bi(lang, "IA locale et dictée", "Local AI & Dictation").into(),
+        ],
+        _ => Vec::new(),
+    }
 }
 
 fn table() -> &'static Table {
@@ -618,11 +645,12 @@ pub fn row_tab(i: usize) -> Option<Tab> {
 struct B {
     t: Table,
     tab: Tab,
+    sub: u8,
 }
 
 impl B {
     fn sec(&mut self, title: Label, desc: Option<&'static str>) {
-        self.t.secs.push(Sec { tab: self.tab, title, desc });
+        self.t.secs.push(Sec { tab: self.tab, sub: self.sub, title, desc });
     }
 
     fn row(&mut self, label: Label, hint: Option<&'static str>, ctl: Ctl) -> &mut Row {
@@ -1224,7 +1252,7 @@ fn minimax_status(c: &Ctx) -> String {
 #[allow(clippy::too_many_lines)]
 fn build() -> Table {
     use Label::{Clock, Key as K, Native, Raw};
-    let mut b = B { t: Table { rows: Vec::new(), secs: Vec::new() }, tab: Tab::General };
+    let mut b = B { t: Table { rows: Vec::new(), secs: Vec::new() }, tab: Tab::General, sub: 0 };
     let dock_height = Ctl::Slider {
         get: Settings::dock_content_height,
         set: set_dock_height_from_dial,
@@ -1343,12 +1371,12 @@ fn build() -> Table {
     b.row(K("settings.windowGap"), Some("settings.windowGapHint"), Ctl::Slider { get: |s| s.window_gap, set: |s, v| s.window_gap = v, min: 0.0, max: 48.0, step: 1.0, fmt: px }).show =
         |s| s.reserves_space() && s.taskbar_mode != "native";
     b.row(
-        Label::Bi("Position des icônes système", "System tray edge"),
+        Label::Bi("Position des icônes système", "System Tray Edge"),
         None,
         seg(&["strip", "left", "right"], |s| s.tray_edge.clone(), |s, v| s.tray_edge = v.into(), |l, v| match v {
-            "left" => lucent_core::i18n::bi(l, "Bord gauche", "Left edge").into(),
-            "right" => lucent_core::i18n::bi(l, "Bord droit", "Right edge").into(),
-            _ => lucent_core::i18n::bi(l, "Avec les apps", "With apps").into(),
+            "left" => lucent_core::i18n::bi(l, "Bord gauche", "Left Edge").into(),
+            "right" => lucent_core::i18n::bi(l, "Bord droit", "Right Edge").into(),
+            _ => lucent_core::i18n::bi(l, "Avec les apps", "With Apps").into(),
         }),
     );
     b.row(K("settings.allMonitors"), Some("settings.allMonitorsHint"), toggle!(dock_all_monitors));
@@ -1357,9 +1385,9 @@ fn build() -> Table {
     b.row(K("settings.hideFullscreen"), Some("settings.hideFullscreenHint"), toggle!(hide_on_fullscreen));
     b.row(K("settings.hideMaximized"), None, toggle!(hide_on_maximized));
     b.row(K("settings.keepOtherScreens"), Some("settings.keepOtherScreensHint"), toggle!(keep_other_screens)).show = |s| s.dock_all_monitors && s.game_mode;
-    b.row(Label::Bi("Profils de navigateur séparés", "Separate browser profiles"), None, toggle!(separate_browser_profiles));
+    b.row(Label::Bi("Profils de navigateur séparés", "Separate Browser Profiles"), None, toggle!(separate_browser_profiles));
 
-    b.sec(Label::Bi("Animations des fenêtres", "Window animations"), None);
+    b.sec(Label::Bi("Animations des fenêtres", "Window Animations"), None);
     b.row(K("settings.macosWindowAnimation"), Some("settings.macosWindowAnimationHint"), toggle!(macos_window_animation));
     b.row(
         K("settings.windowAnimationStyle"),
@@ -1394,6 +1422,7 @@ fn build() -> Table {
     );
     b.row(K("settings.appPreviewControls"), Some("settings.appPreviewControlsHint"), toggle!(app_preview_controls));
 
+    b.sub = 1;
     b.sec(K("settings.group.general"), None);
     b.row(K("settings.language"), Some("settings.languageHint"), seg(&LANG_CODES, |s| Lang::parse(&s.language).code().into(), |s, v| s.language = v.into(), |_, v| lang_name(v).into()));
     b.row(
@@ -1464,10 +1493,12 @@ fn build() -> Table {
 
     // ------------------------------------------------ Appearance
     b.tab = Tab::Appearance;
+    b.sub = 0;
     b.sec(Label::Screens, None);
     b.row(Label::PerScreen, None, toggle!(bars_per_screen));
     b.row(Label::None, None, Ctl::Custom(Custom::Screens));
-    b.sec(Label::Bi("Taille, échelle et espacement", "Size, scaling & spacing"), None);
+    b.sub = 1;
+    b.sec(Label::Bi("Taille, échelle et espacement", "Size, Scaling & Spacing"), None);
     b.row(
         K("settings.size"),
         None,
@@ -1485,7 +1516,7 @@ fn build() -> Table {
         Ctl::Slider { get: Settings::dock_extra_height, set: Settings::set_dock_extra_height, min: 0.0, max: MAX_BAR_EXTRA, step: 1.0, fmt: px },
     );
     b.row(
-        Label::Bi("Largeur et espacement du contenu", "Content width / spacing"),
+        Label::Bi("Largeur et espacement du contenu", "Content Width / Spacing"),
         None,
         Ctl::Slider {
             get: |s| s.dock_width_scale,
@@ -1497,7 +1528,7 @@ fn build() -> Table {
         },
     );
     b.row(
-        Label::Bi("Espace entre les icônes", "Icon spacing"),
+        Label::Bi("Espace entre les icônes", "Icon Spacing"),
         None,
         Ctl::Slider {
             get: |s| s.icon_gap,
@@ -1509,7 +1540,7 @@ fn build() -> Table {
         },
     );
     b.row(
-        Label::Bi("Taille des icônes d'app", "App icon size"),
+        Label::Bi("Taille des icônes d'app", "App Icon Size"),
         None,
         Ctl::Slider {
             get: |s| s.icon_scale,
@@ -1521,6 +1552,7 @@ fn build() -> Table {
         },
     );
     b.row(K("settings.lockBarSize"), Some("settings.lockBarSizeHint"), toggle!(lock_bar_size));
+    b.sub = 0;
     b.sec(K("settings.barColor"), Some("settings.barColorDesc"));
     b.row(
         K("settings.barRamps"),
@@ -1601,21 +1633,23 @@ fn build() -> Table {
             dot: Some(|v| theme::hex(v).unwrap_or([0.5, 0.5, 0.5, 1.0])),
         },
     );
-    b.sec(Label::Bi("Icônes et surbrillances", "Icons & highlights"), None);
+    b.sub = 2;
+    b.sec(Label::Bi("Icônes et surbrillances", "Icons & Highlights"), None);
     b.row(K("sysmenu.bulge"), Some("sysmenu.bulgeHint"), toggle!(glass_bulge));
     b.row(K("settings.iconMagnify"), Some("settings.iconMagnifyHint"), toggle!(icon_magnify));
     b.row(K("settings.iconMagnifyInPlace"), Some("settings.iconMagnifyInPlaceHint"), toggle!(icon_magnify_in_place)).show = |s| s.icon_magnify;
-    b.row(Label::Bi("Surbrillance au survol des icônes", "Icon hover highlight box"), None, toggle!(show_icon_hover));
-    b.row(Label::Bi("Bordure / reflet du bouton Démarrer", "Start button rim / border highlight"), None, toggle!(show_start_rim));
-    b.row(Label::Bi("Ombre portée des icônes", "App icon drop shadow"), None, toggle!(show_icon_shadow));
-    b.row(Label::Bi("Halo de l'indicateur d'app active", "Focused indicator glow"), None, toggle!(show_active_glow));
+    b.row(Label::Bi("Surbrillance au survol des icônes", "Icon Hover Highlight Box"), None, toggle!(show_icon_hover));
+    b.row(Label::Bi("Bordure / reflet du bouton Démarrer", "Start Button Rim / Border Highlight"), None, toggle!(show_start_rim));
+    b.row(Label::Bi("Ombre portée des icônes", "App Icon Drop Shadow"), None, toggle!(show_icon_shadow));
+    b.row(Label::Bi("Halo de l'indicateur d'app active", "Focused Indicator Glow"), None, toggle!(show_active_glow));
     b.row(K("settings.dimMinimized"), Some("settings.dimMinimizedHint"), toggle!(dim_minimized));
     b.row(K("settings.minimizedOpacity"), None, Ctl::Slider { get: |s| s.minimized_opacity, set: |s, v| s.minimized_opacity = v, min: 0.2, max: 1.0, step: 0.04, fmt: pct }).show = |s| s.dim_minimized;
     b.row(K("sysmenu.clear"), Some("settings.clearHint"), toggle!(clear_mode));
     b.row(K("settings.barOutline"), None, toggle!(bar_outline));
-    b.sec(Label::Bi("Captures d'écran", "Screenshots & capture"), None);
+    b.sec(Label::Bi("Captures d'écran", "Screenshots & Capture"), None);
     b.row(K("sysmenu.captureVisible"), Some("sysmenu.captureVisibleHint"), toggle!(capture_visible));
     b.row(K("settings.screenshotDock"), Some("settings.screenshotDockHint"), toggle!(screenshot_dock)).show = |s| !s.capture_visible;
+    b.sub = 3;
     b.sec(K("settings.startTiles"), Some("settings.startTilesDesc"));
     macro_rules! tile {
         ($label:literal, $slot:literal) => {
@@ -1639,8 +1673,9 @@ fn build() -> Table {
     // ------------------------------------------------ Widgets
     // ------------------------------------------------ Music
     b.tab = Tab::Wallpaper;
+    b.sub = 0;
     b.sec(Label::Bi("Lucent Stage", "Lucent Stage"), None);
-    b.row(Label::Bi("Lucent Stage en fond d'écran quand une musique joue", "Lucent Stage as the wallpaper while music plays"), None, toggle!(stage_wallpaper));
+    b.row(Label::Bi("Lucent Stage en fond d'écran quand une musique joue", "Lucent Stage as the Wallpaper While Music Plays"), None, toggle!(stage_wallpaper));
     b.sec(K("wallpaper.drawn"), Some("wallpaper.drawnDesc"));
     b.row(Label::None, None, Ctl::Custom(Custom::WallScreens));
     b.row(Label::None, None, Ctl::Custom(Custom::Walls(looks::Walls::Drawn)));
@@ -1650,6 +1685,7 @@ fn build() -> Table {
     b.row(Label::None, None, Ctl::Custom(Custom::Walls(looks::Walls::Windows)));
 
     b.tab = Tab::Music;
+    b.sub = 0;
     b.sec(K("settings.music"), None);
     b.row(K("settings.soundWave"), None, toggle!(sound_wave));
     b.row(K("settings.musicBulge"), None, Ctl::Slider { get: |s| s.music_bulge, set: |s, v| s.music_bulge = v, min: 0.2, max: 2.0, step: 0.05, fmt: |_, v| format!("{} %", (v * 100.0).round()) });
@@ -1675,20 +1711,22 @@ fn build() -> Table {
 
     // ------------------------------------------------ Gaming
     b.tab = Tab::Gaming;
+    b.sub = 0;
     b.sec(K(LAUNCHER_KEY), None);
     b.row(Label::None, None, Ctl::Custom(Custom::Launcher));
+    b.sub = 1;
     b.sec(K("settings.gamePerformance"), None);
     b.row(K("settings.gameMode"), None, toggle!(game_mode));
     b.row(K("settings.ecoMode"), Some("settings.ecoModeHint"), toggle!(eco_mode));
-    b.row(Label::Bi("Ne pas déranger auto en jeu", "Auto Do Not Disturb in games"), None, toggle!(game_auto_dnd));
-    b.row(Label::Bi("Masquer les notifications de mise à jour en jeu", "Suppress update popups in games"), None, toggle!(game_suppress_updates));
-    b.row(Label::Bi("Mettre en pause les widgets arrière-plan", "Pause background widget polling in games"), None, toggle!(game_pause_polling));
-    b.row(Label::Bi("Suspendre le verre en direct sur les autres écrans", "Suspend live glass capture while gaming"), None, toggle!(game_suspend_glass));
-    b.row(Label::Bi("Figer les animations ambiantes en jeu", "Freeze ambient animations in games"), None, toggle!(game_freeze_animations));
-    b.row(Label::Bi("Résumé de fin de session de jeu", "Show session summary after exiting a game"), None, toggle!(game_session_summary));
+    b.row(Label::Bi("Ne pas déranger auto en jeu", "Auto Do Not Disturb in Games"), None, toggle!(game_auto_dnd));
+    b.row(Label::Bi("Masquer les notifications de mise à jour en jeu", "Suppress Update Popups in Games"), None, toggle!(game_suppress_updates));
+    b.row(Label::Bi("Mettre en pause les widgets arrière-plan", "Pause Background Widget Polling in Games"), None, toggle!(game_pause_polling));
+    b.row(Label::Bi("Suspendre le verre en direct sur les autres écrans", "Suspend Live Glass Capture While Gaming"), None, toggle!(game_suspend_glass));
+    b.row(Label::Bi("Figer les animations ambiantes en jeu", "Freeze Ambient Animations in Games"), None, toggle!(game_freeze_animations));
+    b.row(Label::Bi("Résumé de fin de session de jeu", "Show Session Summary After Exiting a Game"), None, toggle!(game_session_summary));
     b.row(Label::Bi("Mini-HUD capteurs dans l'encoche en jeu", "Show Gaming Mini-HUD in Dynamic Notch"), None, toggle!(game_mini_hud));
     b.row(
-        Label::Bi("Délai de sortie du Mode jeu", "Game Mode leave grace"),
+        Label::Bi("Délai de sortie du Mode jeu", "Game Mode Leave Grace"),
         None,
         Ctl::Slider {
             get: |s| s.game_leave_grace_ms,
@@ -1699,25 +1737,26 @@ fn build() -> Table {
             fmt: |_, v| format!("{} ms", v.round() as u32),
         },
     );
-    b.sec(Label::Bi("Matériel, alimentation et audio", "Hardware, power & audio"), None);
+    b.sec(Label::Bi("Matériel, alimentation et audio", "Hardware, Power & Audio"), None);
     b.row(
-        Label::Bi("Mode d'alimentation en jeu", "Power plan while gaming"),
+        Label::Bi("Mode d'alimentation en jeu", "Power Plan While Gaming"),
         None,
         seg(&["", "balanced", "high", "ultimate"], |s| s.game_power_plan.clone(), |s, v| s.game_power_plan = v.into(), |l, v| match v {
             "balanced" => lucent_core::i18n::bi(l, "Équilibré", "Balanced").into(),
-            "high" => lucent_core::i18n::bi(l, "Performances élevées", "High performance").into(),
+            "high" => lucent_core::i18n::bi(l, "Performances élevées", "High Performance").into(),
             "ultimate" => lucent_core::i18n::bi(l, "Ultime", "Ultimate").into(),
-            _ => lucent_core::i18n::bi(l, "Inchangé", "Keep current").into(),
+            _ => lucent_core::i18n::bi(l, "Inchangé", "Keep Current").into(),
         }),
     );
-    b.row(Label::Bi("Sortie audio en jeu", "Game audio output"), None, Ctl::Custom(Custom::GameAudio));
-    b.row(Label::Bi("Écran principal actif", "Active primary display"), None, Ctl::Info(game_display_info, None));
-    b.row(Label::Bi("Capteurs matériels", "Hardware sensors"), None, Ctl::Info(game_sensors_info, None));
-    b.sec(Label::Bi("Détection des jeux (.exe)", "Game detection (.exe)"), None);
-    b.row(Label::Bi("Toujours traiter comme jeu (.exe)", "Always treat as game (.exe list)"), None, text!("game.exe, sim.exe", game_include_exes));
-    b.row(Label::Bi("Ne jamais traiter comme jeu (.exe)", "Never treat as game (.exe list)"), None, text!("vlc.exe, obs64.exe", game_exclude_exes));
+    b.row(Label::Bi("Sortie audio en jeu", "Game Audio Output"), None, Ctl::Custom(Custom::GameAudio));
+    b.row(Label::Bi("Écran principal actif", "Active Primary Display"), None, Ctl::Info(game_display_info, None));
+    b.row(Label::Bi("Capteurs matériels", "Hardware Sensors"), None, Ctl::Info(game_sensors_info, None));
+    b.sec(Label::Bi("Détection des jeux (.exe)", "Game Detection (.exe)"), None);
+    b.row(Label::Bi("Toujours traiter comme jeu (.exe)", "Always Treat as Game (.exe List)"), None, text!("game.exe, sim.exe", game_include_exes));
+    b.row(Label::Bi("Ne jamais traiter comme jeu (.exe)", "Never Treat as Game (.exe List)"), None, text!("vlc.exe, obs64.exe", game_exclude_exes));
 
     b.tab = Tab::Widgets;
+    b.sub = 0;
     b.sec(K("settings.addWidgets"), Some("settings.addWidgetsDesc"));
     b.row(Label::None, None, Ctl::Custom(Custom::Screens));
     b.row(Label::None, None, Ctl::Actions(&[(K("menu.addWidgets"), Cmd::Picker)]));
@@ -1733,11 +1772,11 @@ fn build() -> Table {
     );
     b.sec(Label::Bi("Encoche dynamique", "Dynamic Notch"), None);
     b.row(K("settings.dynamicNotch"), Some("settings.dynamicNotchHint"), toggle!(dynamic_notch));
-    b.row(Label::Bi("Verrouiller l'encoche (seuls le cadenas et les boutons de musique restent cliquables)", "Lock the notch (only its padlock and music buttons stay clickable)"), None, toggle!(notch_locked)).show = |s| s.dynamic_notch;
-    b.row(Label::Bi("Masquer l'encoche quand le curseur n'est pas dessus", "Hide the notch when the cursor is not on it"), None, toggle!(notch_auto_hide)).show = |s| s.dynamic_notch;
+    b.row(Label::Bi("Verrouiller l'encoche (seuls le cadenas et les boutons de musique restent cliquables)", "Lock the Notch (Only Its Padlock and Music Buttons Stay Clickable)"), None, toggle!(notch_locked)).show = |s| s.dynamic_notch;
+    b.row(Label::Bi("Masquer l'encoche quand le curseur n'est pas dessus", "Hide the Notch When the Cursor Is Not on It"), None, toggle!(notch_auto_hide)).show = |s| s.dynamic_notch;
     b.row(K("settings.notchClock"), None, toggle!(notch_clock)).show = |s| s.dynamic_notch;
-    b.row(Label::Bi("Encoche en verre dans les jeux", "Glass notch over games"), None, toggle!(notch_game_glass)).show = |s| s.dynamic_notch && matches!(s.theme.as_str(), "liquid-glass" | "matte-glass");
-    b.sec(Label::Bi("Zone de notification et son", "System tray & bar audio"), None);
+    b.row(Label::Bi("Encoche en verre dans les jeux", "Glass Notch Over Games"), None, toggle!(notch_game_glass)).show = |s| s.dynamic_notch && matches!(s.theme.as_str(), "liquid-glass" | "matte-glass");
+    b.sec(Label::Bi("Zone de notification et son", "System Tray & Bar Audio"), None);
     b.row(K("settings.barSounds"), Some("settings.barSoundsHint"), toggle!(bar_sounds));
     b.row(K("settings.launchSound"), Some("settings.launchSoundHint"), toggle!(launch_sound));
     b.row(K("settings.barScrollVolume"), Some("settings.barScrollVolumeHint"), toggle!(bar_scroll_volume));
@@ -1768,6 +1807,7 @@ fn build() -> Table {
         ),
     );
     b.row(Label::None, None, Ctl::Custom(Custom::TraySize));
+    b.sub = 1;
     b.sec(K("settings.weather"), Some("settings.weatherDesc"));
     b.row(K("weather.searchCity"), None, Ctl::Custom(Custom::Weather));
     b.row(K("settings.cityLabel"), None, text!("Paris", providers.weather_city));
@@ -1789,7 +1829,7 @@ fn build() -> Table {
     );
     b.row(Label::None, None, Ctl::Custom(Custom::Prayer));
     b.row(K("prayer.method"), None, seg(&["3", "12", "2", "4", "17"], |s| s.prayer.method.to_string(), |s, v| s.prayer.method = v.parse().unwrap_or(3), |_, v| method_name(v).into())).show = |s| s.prayer.source == "city";
-    b.row(Label::Bi("Asr hanafite (plus tard)", "Hanafi Asr (later)"), None, toggle!(prayer.asr_hanafi)).show = |s| s.prayer.source == "city" && s.prayer.method != 17;
+    b.row(Label::Bi("Asr hanafite (plus tard)", "Hanafi Asr (Later)"), None, toggle!(prayer.asr_hanafi)).show = |s| s.prayer.source == "city" && s.prayer.method != 17;
     // JAKIM (Malaysia): the official zone, read from e-Solat; a state first, then its zones.
     b.row(K("prayer.jakimZone"), Some("prayer.jakimZoneHint"), seg(JAKIM_STATES, |s| s.prayer.jakim_zone.get(..3).unwrap_or("").into(), |s, v| if !s.prayer.jakim_zone.starts_with(v) { s.prayer.jakim_zone = format!("{v}01") }, |_, v| jakim_state_name(v).into())).show = |s| s.prayer.source == "city" && s.prayer.method == 17;
     b.row(Label::None, None, seg(JAKIM_JHR, |s| s.prayer.jakim_zone.clone(), |s, v| s.prayer.jakim_zone = v.into(), |_, v| jakim_zone_name(v).into())).show = |s| s.prayer.source == "city" && s.prayer.method == 17 && s.prayer.jakim_zone.starts_with("JHR");
@@ -1819,6 +1859,7 @@ fn build() -> Table {
     b.row(Clock(0), None, Ctl::Pair(Field { get: clock_label::<0>, set: set_clock_label::<0>, placeholder: "NYC" }, Field { get: clock_zone::<0>, set: set_clock_zone::<0>, placeholder: "America/New_York" }));
     b.row(Clock(1), None, Ctl::Pair(Field { get: clock_label::<1>, set: set_clock_label::<1>, placeholder: "LDN" }, Field { get: clock_zone::<1>, set: set_clock_zone::<1>, placeholder: "Europe/London" }));
     b.row(Clock(2), None, Ctl::Pair(Field { get: clock_label::<2>, set: set_clock_label::<2>, placeholder: "TYO" }, Field { get: clock_zone::<2>, set: set_clock_zone::<2>, placeholder: "Asia/Tokyo" }));
+    b.sub = 2;
     b.sec(K("settings.quickToggles"), None);
     macro_rules! qt {
         ($id:literal, $label:expr) => {
@@ -1840,11 +1881,13 @@ fn build() -> Table {
     qt!("mic", K("settings.toggleMic"));
     qt!("saver", K("settings.toggleSaver"));
     qt!("dark", K("settings.toggleDark"));
+    b.sub = 1;
     b.sec(K("settings.pomodoro"), None);
     b.row(K("settings.pomodoroMinutes"), None, Ctl::Pair(number!("25", 1, 180, u32, pomodoro_focus_minutes), number!("5", 1, 60, u32, pomodoro_break_minutes)));
 
     // ------------------------------------------------ Modules & recipes
     b.tab = Tab::Modules;
+    b.sub = 0;
     b.sec(K("recipes.title"), Some("recipes.desc"));
     // Portable JSON layout/config export & import using native COM file dialogs.
     b.row(
@@ -1861,6 +1904,7 @@ fn build() -> Table {
 
     // ------------------------------------------------ Calendar
     b.tab = Tab::Calendar;
+    b.sub = 0;
     b.sec(K("settings.ics"), Some("settings.icsDesc"));
     b.row(K("settings.saveFeeds"), Some("settings.icsStored"), Ctl::Secret("ics_urls"));
     b.row(Label::None, None, Ctl::Info(calendar_status, Some((K("settings.removeFeeds"), Cmd::Forget("ics_urls")))));
@@ -1868,6 +1912,7 @@ fn build() -> Table {
 
     // ------------------------------------------------ AI Chat
     b.tab = Tab::AiChat;
+    b.sub = 0;
     b.sec(K("aichat.cloud"), Some("aichat.cloudDesc"));
     b.row(Label::None, None, Ctl::Custom(Custom::AiAccounts));
     b.row(
@@ -1876,20 +1921,21 @@ fn build() -> Table {
         seg(&["auto", "low", "medium", "high", "max"], |s| s.chat_effort.clone(), |s, v| s.chat_effort = v.into(), |l, v| dk(l, &format!("effort.{v}"), v)),
     );
     b.row(
-        Label::Bi("Routage intelligent", "Smart model routing"),
+        Label::Bi("Routage intelligent", "Smart Model Routing"),
         None,
         seg(&["off", "quality", "local"], |s| s.smart_route_mode.clone(), |s, v| s.smart_route_mode = v.into(), |l, v| match v {
-            "quality" => lucent_core::i18n::bi(l, "Qualité d'abord", "Quality first").into(),
-            "local" => lucent_core::i18n::bi(l, "Local d'abord", "Local first").into(),
+            "quality" => lucent_core::i18n::bi(l, "Qualité d'abord", "Quality First").into(),
+            "local" => lucent_core::i18n::bi(l, "Local d'abord", "Local First").into(),
             _ => lucent_core::i18n::bi(l, "Désactivé", "Off").into(),
         }),
     );
     b.sec(K("aichat.keys"), None);
     b.row(K("account.gemini.chatKey"), None, Ctl::Secret("gemini_api_key"));
     b.row(K("account.deepseek.openrouter"), None, Ctl::Secret("openrouter_api_key"));
+    b.sub = 1;
     b.sec(K("local.title"), Some("local.desc"));
     b.row(
-        Label::Bi("Serveur IA local", "Local AI server"),
+        Label::Bi("Serveur IA local", "Local AI Server"),
         None,
         seg(&["ollama", "lm-studio", "bionic"], |s| s.local_ai_backend.clone(), |s, v| s.local_ai_backend = v.into(), |_, v| match v {
             "lm-studio" => "LM Studio".into(),
@@ -1899,8 +1945,8 @@ fn build() -> Table {
     );
     b.row(Label::Bi("URL LM Studio (OpenAI /v1)", "LM Studio URL (OpenAI /v1)"), None, text!("http://127.0.0.1:1234/v1", local_ai_url)).show = |s| s.local_ai_backend == "lm-studio";
     b.row(Label::Bi("URL Bionic / OpenAI (/v1)", "Bionic / OpenAI URL (/v1)"), None, text!("http://localhost:8080/v1", local_ai_url)).show = |s| s.local_ai_backend == "bionic";
-    b.row(Label::Bi("Clé API LM Studio (optionnelle)", "LM Studio API key (optional)"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend == "lm-studio";
-    b.row(Label::Bi("Clé API Bionic / OpenAI", "Bionic / OpenAI API key"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend == "bionic";
+    b.row(Label::Bi("Clé API LM Studio (optionnelle)", "LM Studio API Key (Optional)"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend == "lm-studio";
+    b.row(Label::Bi("Clé API Bionic / OpenAI", "Bionic / OpenAI API Key"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend == "bionic";
     b.row(Label::None, None, Ctl::Custom(Custom::LocalAi));
     b.sec(K("dictation.title"), Some("dictation.desc"));
     b.row(K("dictation.on"), Some("dictation.onHint"), toggle!(dictation.enabled));
@@ -1923,6 +1969,7 @@ fn build() -> Table {
 
     // ------------------------------------------------ Accounts & keys
     b.tab = Tab::Accounts;
+    b.sub = 0;
     b.sec(K("settings.aiLimits"), Some("settings.keysNotice"));
     b.row(K("settings.localCli"), Some("settings.localCliHint"), toggle!(providers.use_local_cli_credentials));
     for (name, fields, note) in AI_ACCOUNTS {
@@ -1949,9 +1996,9 @@ fn build() -> Table {
             b.row(Label::None, None, Ctl::Info(minimax_status, None));
         }
     }
-    b.sec(Label::Bi("Clés de suivi / solde uniquement", "Usage & balance keys"), None);
-    b.row(Label::Bi("Clé Admin Cursor (suivi équipe uniquement)", "Cursor Team Admin key (usage only)"), None, Ctl::Secret("cursor_api_key"));
-    b.row(Label::Bi("Clé API Kimi / Moonshot (solde uniquement)", "Kimi / Moonshot API key (balance only)"), None, Ctl::Secret("kimi_api_key"));
+    b.sec(Label::Bi("Clés de suivi / solde uniquement", "Usage & Balance Keys"), None);
+    b.row(Label::Bi("Clé Admin Cursor (suivi équipe uniquement)", "Cursor Team Admin Key (Usage Only)"), None, Ctl::Secret("cursor_api_key"));
+    b.row(Label::Bi("Clé API Kimi / Moonshot (solde uniquement)", "Kimi / Moonshot API Key (Balance Only)"), None, Ctl::Secret("kimi_api_key"));
     b.sec(K("settings.otherAccounts"), None);
     for (name, fields, note) in OTHER_ACCOUNTS {
         b.sec(Raw(name), note);
@@ -1962,6 +2009,7 @@ fn build() -> Table {
 
     // ------------------------------------------------ Integrations
     b.tab = Tab::Integrations;
+    b.sub = 0;
     b.sec(K("settings.handles"), None);
     b.row(K("settings.leetcodeUser"), None, text!("username", providers.leetcode_username));
     b.row(K("settings.githubUser"), Some("settings.githubUserHint"), text!("octocat", providers.github_username));
@@ -1982,6 +2030,7 @@ fn build() -> Table {
 
     // ------------------------------------------------ Automations & shortcuts
     b.tab = Tab::Automations;
+    b.sub = 0;
     b.sec(K("settings.rule1"), Some("settings.rule1Desc"));
     b.row(K("common.enabled"), None, Ctl::Rule("preMeetingPause", |s| s.automations.pre_meeting_pause.enabled, |s, v| s.automations.pre_meeting_pause.enabled = v));
     b.row(K("settings.minutesBefore"), None, Ctl::Text(number!("2", 0, 120, u32, automations.pre_meeting_pause.minutes)));
@@ -2032,14 +2081,15 @@ fn build() -> Table {
             placeholder: "settings.keywordsPlaceholder",
         }),
     );
-    b.sec(Label::Bi("Profils contextuels automatiques", "Context-aware profiles"), None);
-    b.row(Label::Bi("Activer les profils automatiques", "Enable automatic profile rules"), None, toggle!(auto_profiles_enabled));
+    b.sec(Label::Bi("Profils contextuels automatiques", "Context-Aware Profiles"), None);
+    b.row(Label::Bi("Activer les profils automatiques", "Enable Automatic Profile Rules"), None, toggle!(auto_profiles_enabled));
     b.row(Label::None, None, Ctl::Custom(Custom::Profiles));
     b.sec(K("settings.testing"), None);
     b.row(K("settings.resetHistory"), Some("settings.resetHistoryHint"), Ctl::Actions(&[(K("common.reset"), Cmd::ResetHistory)]));
 
     // ------------------------------------------------ Advanced
     b.tab = Tab::Advanced;
+    b.sub = 0;
     b.sec(K("settings.gpu"), Some("settings.gpuHint"));
     b.row(
         K("settings.gpuMode"),
@@ -2054,9 +2104,9 @@ fn build() -> Table {
     b.row(K("settings.gpuActive"), None, Ctl::Info(|_| crate::diag::gpu_line(), None));
     b.sec(K("settings.setupGuide"), Some("settings.setupGuideHint"));
     b.row(Label::None, None, Ctl::Actions(&[(K("settings.replaySetup"), Cmd::Wizard)]));
-    b.sec(Label::Bi("Extensions et dispositions", "Plugins & workspace layouts"), None);
-    b.row(Label::Bi("Extensions widgets locales", "Local widget plugins"), None, Ctl::Actions(&[(Label::Bi("Ouvrir le dossier…", "Open plugins folder…"), Cmd::OpenPlugins)]));
-    b.row(Label::Bi("Disposition des fenêtres", "Window workspace layout"), None, Ctl::Actions(&[(Label::Bi("Enregistrer", "Save layout"), Cmd::SaveWorkspace), (Label::Bi("Restaurer", "Restore layout"), Cmd::RestoreWorkspace)]));
+    b.sec(Label::Bi("Extensions et dispositions", "Plugins & Workspace Layouts"), None);
+    b.row(Label::Bi("Extensions widgets locales", "Local Widget Plugins"), None, Ctl::Actions(&[(Label::Bi("Ouvrir le dossier…", "Open Plugins Folder…"), Cmd::OpenPlugins)]));
+    b.row(Label::Bi("Disposition des fenêtres", "Window Workspace Layout"), None, Ctl::Actions(&[(Label::Bi("Enregistrer", "Save Layout"), Cmd::SaveWorkspace), (Label::Bi("Restaurer", "Restore Layout"), Cmd::RestoreWorkspace)]));
     b.sec(K("settings.data"), None);
     b.row(K("settings.pollMinutes"), None, Ctl::Text(number!("5", 1, 120, u32, providers.poll_minutes)));
     b.row(K("settings.storage"), Some("settings.storageHint"), Ctl::Info(|_| data_dir(), Some((K("report.open"), Cmd::DataFolder))));
@@ -2071,20 +2121,21 @@ fn build() -> Table {
 
     // ------------------------------------------------ About
     b.tab = Tab::About;
+    b.sub = 0;
     b.sec(Native(Text::UpdatesTitle), None);
     b.row(Label::None, None, Ctl::Custom(Custom::Update));
-    b.row(Label::Bi("Inclure les préversions (bêta)", "Include beta / pre-release updates"), None, toggle!(update_prerelease));
+    b.row(Label::Bi("Inclure les préversions (bêta)", "Include Beta / Pre-Release Updates"), None, toggle!(update_prerelease));
     b.sec(Native(Text::DiagTitle), Some("report.snapshotHint"));
     b.row(Label::None, None, Ctl::Custom(Custom::Diagnostics));
     b.sec(Raw("Lucent Obsidian"), None);
     b.row(K("report.title"), Some("report.rowHint"), Ctl::Actions(&[(K("report.open"), Cmd::Url(ISSUES_URL))]));
-    b.row(Label::Bi("Soutenir ce fork", "Support this fork"), None, Ctl::Actions(&[(Raw("Buy Me a Coffee"), Cmd::Url(FORK_SUPPORT_URL))]));
+    b.row(Label::Bi("Soutenir ce fork", "Support This Fork"), None, Ctl::Actions(&[(Raw("Buy Me a Coffee"), Cmd::Url(FORK_SUPPORT_URL))]));
     b.row(Label::Bi("GitHub (fork)", "Fork GitHub"), None, Ctl::Actions(&[(Raw("github.com/Cerbie77/Lucent-Obsidian"), Cmd::Url(FORK_GITHUB_URL))]));
     b.row(K("settings.supportLabel"), Some("settings.supportHint"), Ctl::Actions(&[(Raw("Ko-fi (Ayoub-Yone)"), Cmd::Url(SUPPORT_URL))]));
     // The server holds every wallpaper seen in the Lucent video.
     b.row(Label::Discord, None, Ctl::Actions(&[(Raw("discord.gg/y2U57CQ5CC"), Cmd::Url(DISCORD_URL))]));
     b.row(Label::Bi("GitHub d'origine", "Original GitHub"), None, Ctl::Actions(&[(Raw("github.com/Ayoub-Yone/Lucent-Obsidian"), Cmd::Url(GITHUB_URL))]));
-    b.row(Label::Bi("Remerciements", "Special thanks"), None, Ctl::Info(|_| "Ayoub-Yone (original creator of Lucent Obsidian)".into(), Some((K("report.open"), Cmd::Url(GITHUB_URL)))));
+    b.row(Label::Bi("Remerciements", "Special Thanks"), None, Ctl::Info(|_| "Ayoub-Yone (original creator of Lucent Obsidian)".into(), Some((K("report.open"), Cmd::Url(GITHUB_URL)))));
     b.row(K("settings.thanks"), None, Ctl::Info(|_| BUG_REPORTERS.join(" · "), Some((K("report.open"), Cmd::Url(THANKS_URL)))));
     b.row(Native(Text::Credits), None, Ctl::Info(|_| "Orchard Core · BSD 3-Clause".into(), Some((K("report.open"), Cmd::Url(CREDITS_URL)))));
     b.t
@@ -2255,8 +2306,8 @@ struct State {
     local_backend_asked: String,
     ai_poll: Option<Instant>,
     ai_ticks: u32,
-    /// Gaming: the « Launcher » sub-tab shows; the app looked for there, and the last one asked.
-    launcher: bool,
+    /// Active sub-menu pill per sidebar tab (`Tab as usize`).
+    sub_tab: [u8; 16],
     app: String,
     app_asked: String,
     preset_name: String,
@@ -2333,7 +2384,7 @@ impl SettingsPanel {
     pub fn show_tab(&mut self, tab: Option<Tab>) {
         if let Some(t) = tab {
             self.st.tab = t;
-            self.st.launcher = true;
+            self.st.sub_tab[t as usize] = 0;
         }
         crate::overlay::set_focusable(self.panel.hwnd, true);
         self.panel.redraw();
@@ -2585,8 +2636,9 @@ impl State {
     }
 
     fn go(&mut self, i: usize) {
-        self.tab = table().rows[i].tab;
-        self.launcher = is_launcher(&table().secs[table().rows[i].sec]);
+        let sec = &table().secs[table().rows[i].sec];
+        self.tab = sec.tab;
+        self.sub_tab[sec.tab as usize] = sec.sub;
         self.jump = Some(i);
         self.query.clear();
         self.focus = None;
@@ -2742,7 +2794,7 @@ impl State {
             wall_screen: 0,
             inner_w: 560.0,
             picked: None,
-            launcher: true,
+            sub_tab: [0; 16],
             app: String::new(),
             app_asked: String::new(),
             presets: Default::default(),
@@ -2936,7 +2988,7 @@ impl State {
         if matches!(row.label, Label::Key("sysmenu.bulge" | "settings.iconMagnify")) && crate::motion::reduced() {
             return Some((lucent_core::i18n::bi(lang, "En pause : les effets d'animation de Windows sont désactivés", "Paused: Windows' animation effects are off").to_string(), true));
         }
-        if matches!(row.label, Label::Bi(_, "Glass notch over games")) {
+        if matches!(row.label, Label::Bi(_, "Glass Notch Over Games")) {
             return Some((lucent_core::i18n::bi(lang, "Réduit un peu les images par seconde, et NVIDIA ne peut plus enregistrer le jeu", "Lowers the frame rate a little, and NVIDIA can no longer record the game").to_string(), false));
         }
         row.hint_key(s).map(|h| (tr(lang, h).to_string(), false))
@@ -3158,12 +3210,14 @@ impl State {
             p.close = true;
         }
         let mut area = [pane[0], r[1] + 72.0, pw, r[3] - 72.0 - 8.0];
-        if self.tab == Tab::Gaming {
-            let tabs = [(tr(lang, LAUNCHER_KEY).to_string(), None, self.launcher), (lucent_core::i18n::bi(lang, "Performances", "Performance").to_string(), None, !self.launcher)];
+        let subs = sub_tabs(self.tab, lang);
+        let active_sub = self.sub_tab[self.tab as usize];
+        if !subs.is_empty() {
+            let tabs: Vec<(String, Option<[f32; 4]>, bool)> = subs.into_iter().enumerate().map(|(i, label)| (label, None, i as u8 == active_sub)).collect();
             let bar = [area[0], area[1], pw, PILL_H];
             self.hot.push(bar);
             if let Some(k) = pills(ui, bar, &tabs, false) {
-                self.launcher = k == 0;
+                self.sub_tab[self.tab as usize] = k as u8;
                 self.shown_tab = None;
                 ui.moving = true;
             }
@@ -3177,7 +3231,9 @@ impl State {
         // Sizes first: the cards are drawn behind their rows.
         let mut blocks: Vec<(String, Vec<String>, Vec<(usize, Geo)>)> = Vec::new();
         let tab = self.tab;
-        for (si, sec) in tb.secs.iter().enumerate().filter(|(_, x)| x.tab == tab && (tab != Tab::Gaming || is_launcher(x) == self.launcher)).collect::<Vec<_>>() {
+        let cur_sub = self.sub_tab[tab as usize];
+        let has_subs = !sub_tabs(tab, lang).is_empty();
+        for (si, sec) in tb.secs.iter().enumerate().filter(|(_, x)| x.tab == tab && (!has_subs || x.sub == cur_sub)).collect::<Vec<_>>() {
             let desc = self.sec_desc(sec, s, lang).map(|d| self.wrap_text(ui, &d, 12.0, cw - 2.0 * INSET)).unwrap_or_default();
             let mut rows = Vec::new();
             let shown: Vec<usize> = tb.rows.iter().enumerate().filter(|(_, x)| x.sec == si && (x.show)(s)).map(|(i, _)| i).collect();
@@ -3480,7 +3536,7 @@ impl State {
     /// click to start.
     fn launcher_block(&mut self, ui: &mut Ui, r: [f32; 4], s: &mut Settings, c: &Ctx, p: &mut Pending) {
         let t = ui.t().clone();
-        let browse = lucent_core::i18n::bi(c.lang, "Choisir un .exe ou un raccourci…", "Choose an .exe or a shortcut…");
+        let browse = lucent_core::i18n::bi(c.lang, "Choisir un .exe ou un raccourci…", "Choose an .exe or a Shortcut…");
         let bw = pill_w(ui, browse, false);
         if pills(ui, [ui.at(r, r[2] - bw, bw), r[1] + (FIELD_H - PILL_H) / 2.0, bw + 1.0, PILL_H], &[(browse.into(), None, true)], false).is_some() {
             p.acts.push(Act::GamePick(self.hwnd, browse.trim_end_matches('…').into()));
@@ -3488,7 +3544,7 @@ impl State {
         let fw = r[2] - bw - 12.0;
         let f = [ui.at(r, 0.0, fw), r[1], fw, FIELD_H];
         let focused = self.focus == Some(Focus::Launcher);
-        ui.text_field(f, &self.app, lucent_core::i18n::bi(c.lang, "Ajouter une app installée", "Add an installed app"), focused.then_some(&mut self.caret), 12.5);
+        ui.text_field(f, &self.app, lucent_core::i18n::bi(c.lang, "Ajouter une app installée", "Add an Installed App"), focused.then_some(&mut self.caret), 12.5);
         if ui.clicked(f) {
             self.focus_on(Focus::Launcher, String::new(), s, p);
         }
@@ -3522,7 +3578,7 @@ impl State {
         let games = data.as_array().map_or(&[][..], Vec::as_slice);
         if games.is_empty() {
             let line = if data.is_null() {
-                lucent_core::i18n::bi(c.lang, "Recherche des jeux…", "Looking for games…")
+                lucent_core::i18n::bi(c.lang, "Recherche des jeux…", "Looking for Games…")
             } else {
                 lucent_core::i18n::bi(c.lang, "Aucun jeu trouvé. Ajoute une app ci-dessus.", "No games found. Add an app above.")
             };
@@ -3550,9 +3606,9 @@ impl State {
         if let Some(n) = c.data.get("games:hidden").as_u64().filter(|n| *n > 0) {
             let y = y + (games.len().div_ceil(GAME_COLS) as f32 * GAME_H).max(48.0) + 10.0;
             let label = if n == 1 {
-                lucent_core::i18n::bi(c.lang, "Réafficher le jeu enlevé", "Show the removed game again").to_string()
+                lucent_core::i18n::bi(c.lang, "Réafficher le jeu enlevé", "Show the Removed Game Again").to_string()
             } else {
-                lucent_core::i18n::bi(c.lang, "Réafficher les {n} jeux enlevés", "Show the {n} removed games again").replace("{n}", &n.to_string())
+                lucent_core::i18n::bi(c.lang, "Réafficher les {n} jeux enlevés", "Show the {n} Removed Games Again").replace("{n}", &n.to_string())
             };
             if pills(ui, [r[0], y, r[2], PILL_H], &[(label, None, false)], false).is_some() {
                 p.acts.push(Act::GameRestore);
@@ -3680,7 +3736,7 @@ impl State {
                     let count = v["models"].as_array().map_or(0, Vec::len);
                     let err = if same { v["error"].as_str() } else { None };
                     let line = if on {
-                        format!("{} {name} · {count} model(s)", lucent_core::i18n::bi(lang, "Connecté à", "Connected to"))
+                        format!("{} {name} · {count} model(s)", lucent_core::i18n::bi(lang, "Connecté à", "Connected To"))
                     } else if !same && !has_url {
                         if backend == "lm-studio" {
                             lucent_core::i18n::bi(lang, "Saisissez une URL (ou démarrez LM Studio) puis cliquez sur Tester.", "Enter a server URL (or start LM Studio), then click Test.").to_string()
@@ -3688,7 +3744,7 @@ impl State {
                             lucent_core::i18n::bi(lang, "Saisissez votre URL /v1 (et clé API si nécessaire) puis cliquez sur Tester.", "Enter your /v1 URL (and API key if required), then click Test.").to_string()
                         }
                     } else if !same {
-                        lucent_core::i18n::bi(lang, "Vérification du serveur…", "Checking server…").to_string()
+                        lucent_core::i18n::bi(lang, "Vérification du serveur…", "Checking Server…").to_string()
                     } else if let Some(e) = err {
                         format!("{name} unreachable · {e}")
                     } else {
@@ -3898,7 +3954,7 @@ impl State {
         }
         if let Some((ver, path)) = lucent_core::updater::previous_installer().filter(|(ver, _)| !ver.is_empty() && ver != crate::update::VERSION) {
             y += 8.0;
-            let label = format!("{} v{ver}", lucent_core::i18n::bi(lang, "Revenir à", "Roll back to"));
+            let label = format!("{} v{ver}", lucent_core::i18n::bi(lang, "Revenir à", "Roll Back To"));
             if pills(ui, [r[0], y, r[2], PILL_H], &[(label, None, false)], false).is_some() {
                 p.cmds.push(Do::Install(path));
             }
@@ -3954,11 +4010,11 @@ impl State {
             Custom::LocalAi => self.local_block(ui, r, s, c, p),
             Custom::GameAudio => {
                 let cur = if s.game_audio_device_name.is_empty() {
-                    lucent_core::i18n::bi(lang, "Inchangé (par défaut)", "Keep current (default)")
+                    lucent_core::i18n::bi(lang, "Inchangé (par défaut)", "Keep Current (Default)")
                 } else {
                     s.game_audio_device_name.as_str()
                 };
-                let use_lbl = lucent_core::i18n::bi(lang, "Utiliser la sortie actuelle", "Use current output");
+                let use_lbl = lucent_core::i18n::bi(lang, "Utiliser la sortie actuelle", "Use Current Output");
                 let clr_lbl = lucent_core::i18n::bi(lang, "Effacer", "Clear");
                 let uw = pill_w(ui, use_lbl, false);
                 let cw = if s.game_audio_device.is_empty() { 0.0 } else { pill_w(ui, clr_lbl, false) + 6.0 };
@@ -4075,7 +4131,7 @@ impl State {
                     let profile = std::env::var("USERPROFILE").ok();
                     let user = std::env::var("USERNAME").ok();
                     y += 4.0;
-                    ui.label(lucent_core::i18n::bi(lang, "Journal récent (exit.log)", "Recent log (exit.log)"), 11.0, 600, r[0], r[2], y + 8.0, Align::Start, t.muted);
+                    ui.label(lucent_core::i18n::bi(lang, "Journal récent (exit.log)", "Recent Log (exit.log)"), 11.0, 600, r[0], r[2], y + 8.0, Align::Start, t.muted);
                     y += 20.0;
                     let log_wrap_w = (r[2] - 4.0).max(40.0);
                     for line in &tail {
@@ -4095,7 +4151,7 @@ impl State {
                 y += 10.0;
                 let items = [
                     (native(lang, Text::DiagExport).to_string(), None, true),
-                    (lucent_core::i18n::bi(lang, "Copier le résumé", "Copy summary").to_string(), None, false),
+                    (lucent_core::i18n::bi(lang, "Copier le résumé", "Copy Summary").to_string(), None, false),
                 ];
                 match pills(ui, [r[0], y, r[2], PILL_H], &items, true) {
                     Some(0) => p.acts.push(Act::DiagExport(self.hwnd, lang.code())),
@@ -4128,8 +4184,8 @@ impl State {
                 }
                 let mut top = r[1] + FIELD_H + 12.0;
                 let share_items = [
-                    (lucent_core::i18n::bi(lang, "Copier JSON", "Copy preset JSON").to_string(), None, false),
-                    (lucent_core::i18n::bi(lang, "Coller JSON", "Paste preset JSON").to_string(), None, false),
+                    (lucent_core::i18n::bi(lang, "Copier JSON", "Copy Preset JSON").to_string(), None, false),
+                    (lucent_core::i18n::bi(lang, "Coller JSON", "Paste Preset JSON").to_string(), None, false),
                 ];
                 match pills(ui, [r[0], top, r[2], PILL_H], &share_items, false) {
                     Some(0) => {

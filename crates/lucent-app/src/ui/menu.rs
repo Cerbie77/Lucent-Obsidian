@@ -267,13 +267,13 @@ pub fn app_entries_with(lang: Lang, windows: usize, can_launch: bool, on_disk: b
         e.push(entry(Action::Reveal, i18n::ui(lang, "apps.openLocation"), '\u{E838}', true, false));
     }
     if windows > 0 {
-        e.push(entry(Action::SnapLeft, i18n::bi(lang, "Ancrer à gauche", "Snap left"), ' ', true, true));
-        e.push(entry(Action::SnapRight, i18n::bi(lang, "Ancrer à droite", "Snap right"), ' ', true, false));
-        e.push(entry(Action::SnapTop, i18n::bi(lang, "Ancrer en haut", "Snap top"), ' ', true, false));
-        e.push(entry(Action::SnapBottom, i18n::bi(lang, "Ancrer en bas", "Snap bottom"), ' ', true, false));
+        e.push(entry(Action::SnapLeft, i18n::bi(lang, "Ancrer à gauche", "Snap Left"), ' ', true, true));
+        e.push(entry(Action::SnapRight, i18n::bi(lang, "Ancrer à droite", "Snap Right"), ' ', true, false));
+        e.push(entry(Action::SnapTop, i18n::bi(lang, "Ancrer en haut", "Snap Top"), ' ', true, false));
+        e.push(entry(Action::SnapBottom, i18n::bi(lang, "Ancrer en bas", "Snap Bottom"), ' ', true, false));
         e.push(entry(Action::SnapMaximize, i18n::bi(lang, "Agrandir", "Maximize"), ' ', true, false));
         e.push(entry(Action::SnapCenter, i18n::bi(lang, "Centrer", "Center"), ' ', true, false));
-        e.push(entry(Action::SnapNextMonitor, i18n::bi(lang, "Écran suivant", "Move to next monitor"), ' ', true, false));
+        e.push(entry(Action::SnapNextMonitor, i18n::bi(lang, "Écran suivant", "Move to Next Monitor"), ' ', true, false));
         let label = i18n::dock(lang, if windows == 1 { Dock::CloseWindow } else { Dock::CloseWindows });
         e.push(entry(Action::Close, label, '\u{E711}', true, true));
         e.push(entry(Action::EndTask, i18n::ui(lang, "menu.endTask"), '\u{E74D}', true, false));
@@ -377,7 +377,7 @@ pub fn start_entries(lang: Lang, has_picture: bool) -> Vec<Entry> {
 /// On the Start button or the bar itself.
 pub fn dock_entries(lang: Lang) -> Vec<Entry> {
     vec![
-        entry(Action::Undo, i18n::bi(lang, "Annuler la dernière action", "Undo last change"), '\u{E7A7}', true, false),
+        entry(Action::Undo, i18n::bi(lang, "Annuler la dernière action", "Undo Last Change"), '\u{E7A7}', true, false),
         entry(Action::AddWidgets, i18n::ui(lang, "menu.addWidgets"), '\u{E710}', true, false),
         entry(Action::TaskManager, i18n::ui(lang, "winx.taskmgr"), '\u{E9D9}', true, false),
         entry(Action::Settings, i18n::dock(lang, Dock::Settings), '\u{E713}', true, false), entry(Action::Quit, i18n::dock(lang, Dock::RestoreQuit), '\u{E7E8}', true, true)]
@@ -489,7 +489,7 @@ mod tests {
         let actions = |e: Vec<Entry>| e.iter().map(|e| e.action).collect::<Vec<_>>();
         assert_eq!(actions(app_entries(Lang::En, 0, true, false)), [Action::Open, Action::RunAsAdmin, Action::Pin, Action::Uninstall]);
         assert_eq!(actions(app_entries(Lang::En, 2, true, true)), [Action::NewWindow, Action::RunAsAdmin, Action::SnapLeft, Action::SnapRight, Action::SnapTop, Action::SnapBottom, Action::SnapMaximize, Action::SnapCenter, Action::SnapNextMonitor, Action::Close, Action::EndTask, Action::Unpin, Action::Uninstall]);
-        assert_eq!(app_entries(Lang::En, 2, true, true)[9].label, "Close all windows");
+        assert_eq!(app_entries(Lang::En, 2, true, true)[9].label, "Close All Windows");
         assert_eq!(app_entries(Lang::Fr, 0, true, false)[0].label, "Ouvrir");
         // An app that is a file on disk also shows its folder.
         assert_eq!(actions(app_entries_with(Lang::En, 1, true, true, true, None))[..3], [Action::NewWindow, Action::RunAsAdmin, Action::Reveal]);
