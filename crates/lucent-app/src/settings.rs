@@ -1284,6 +1284,18 @@ fn build() -> Table {
             fmt: |lang, v| format::percent(lang, v),
         },
     );
+    b.row(
+        Label::Bi("Espace entre les icônes", "Icon spacing"),
+        None,
+        Ctl::Slider {
+            get: |s| s.icon_gap,
+            set: |s, v| s.icon_gap = v.clamp(0.0, 24.0),
+            min: 0.0,
+            max: 24.0,
+            step: 1.0,
+            fmt: px,
+        },
+    );
     b.row(K("settings.allMonitors"), Some("settings.allMonitorsHint"), toggle!(dock_all_monitors));
     b.row(K("settings.glassAllMonitors"), Some("settings.glassAllMonitorsHint"), toggle!(glass_all_monitors)).show = |s| s.dock_all_monitors;
     b.row(K("settings.stretchFix"), Some("settings.stretchFixHint"), toggle!(stretch_fix));

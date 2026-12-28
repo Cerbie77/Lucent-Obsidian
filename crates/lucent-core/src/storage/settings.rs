@@ -373,6 +373,8 @@ pub struct Settings {
     pub update_prerelease: bool,
     /// Horizontal spacing scale for bar content (60 ..= 140 %), useful on full-width bars.
     pub dock_width_scale: f64,
+    /// Gap between app icons on the bar, CSS px (0 ..= 24, default 2).
+    pub icon_gap: f64,
     /// Widgets on the bar cannot be dragged, resized, pulled off or removed.
     pub lock_widgets: bool,
     /// The bar's ends, inner rim and Start button cannot be dragged to resize it (Settings still can).
@@ -650,6 +652,7 @@ impl Default for Settings {
             smart_route_mode: "off".into(),
             update_prerelease: false,
             dock_width_scale: 100.0,
+            icon_gap: 2.0,
             lock_widgets: false,
             lock_bar_size: false,
             font: "Inter".into(),

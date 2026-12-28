@@ -1395,7 +1395,7 @@ impl Dock {
             if self.side() { y + h / 2.0 } else { self.pin_center(&self.layout.get(Node::Empty)?)? }
         } else {
             let node = self.layout.get(Node::App(slot.min(self.apps.len() - 1)))?;
-            let step = if self.side() { self.tile() + self.size.gap.max(4.0) } else { node.w + layout::SLOT_GAP };
+            let step = if self.side() { self.tile() + self.size.gap.max(4.0) } else { node.w + self.settings.icon_gap.clamp(0.0, 24.0) as f32 };
             self.pin_center(&node)? + if after != self.rtl() { step / 2.0 } else { -step / 2.0 }
         };
         if self.side() {
@@ -1774,7 +1774,28 @@ impl Dock {
     /// The bar's layout. Wider than the screen: the app strip keeps its icon size and scrolls (`scroll[0]`) inside
     /// the room left, then the widest contiguous widget run scrolls (`scroll[1]`) without crossing over apps.
     fn fit_layout(&mut self, start_w: f32, strip: &[layout::Strip], empty_w: f32) -> layout::DockLayout {
-        let mut l = layout::dock(&self.size, start_w, self.settings.start_slot as usize, strip, empty_w, self.rtl());
+        let icon_gap = self.settings.icon_gap.clamp(0.0, 24.0) as f32;
+        let mut l = layout::dock_with_gap(&self.size, start_w, self.settings.start_slot as usize, strip, empty_w, self.rtl(), icon_gap);
+        if (self.settings.full_width || self.full > 0.5) && !self.side() && self.window.0 > l.width + 1.0 {
+            let spacers: Vec<usize> = strip
+                .iter()
+                .filter_map(|e| match *e {
+                    layout::Strip::Widget(k, _) if self.widgets.items.get(k).is_some_and(|it| it.widget == "spacer") => Some(k),
+                    _ => None,
+                })
+                .collect();
+            if !spacers.is_empty() {
+                let extra = (self.window.0 - l.width) / spacers.len() as f32;
+                let expanded: Vec<layout::Strip> = strip
+                    .iter()
+                    .map(|e| match *e {
+                        layout::Strip::Widget(k, w) if spacers.contains(&k) => layout::Strip::Widget(k, w + extra),
+                        other => other,
+                    })
+                    .collect();
+                l = layout::dock_with_gap(&self.size, start_w, self.settings.start_slot as usize, &expanded, empty_w, self.rtl(), icon_gap);
+            }
+        }
         self.views = [None, None];
         self.widget_scroll_ids.clear();
         let mut excess = l.width - (self.window.0 - 16.0);
@@ -2138,7 +2159,7 @@ impl Dock {
         let wslots = self.widget_slots();
         let wdrag_to = self.widget_target();
         let wstep = wdrag_to.and_then(|(f, _)| wslots.get(f)).map_or(0.0, |s| s.2 + self.size.gap);
-        let step = layout::slot_width(&self.size) + layout::SLOT_GAP;
+        let step = layout::slot_width(&self.size) + self.settings.icon_gap.clamp(0.0, 24.0) as f32;
         let items = self.layout.items.clone();
         // The open-apps group (centre from the pill centre, width with its gaps) while it is dragged.
         let apps_block = self.adrag.as_ref().and_then(|_| {

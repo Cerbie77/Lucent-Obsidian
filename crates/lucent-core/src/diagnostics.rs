@@ -200,7 +200,42 @@ const SETTINGS_KEYS: [&str; 58] = [
     "dockOffset", "fullWidth", "barOutline", "startButtonWidth", "startButtonFit", "dockRadius", "glassRefraction", "schema", "notchClock",
 ];
 
-/// Every monitor: device, primary, rect, work area, refresh rate and effective DPI scale.
+/// Per-display DXGI color / HDR / luminance details keyed by GDI device name (`\\.\DISPLAY1`).
+fn dxgi_display_info() -> std::collections::HashMap<String, Value> {
+    use windows::Win32::Graphics::Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput6};
+    use windows::core::Interface;
+    let mut map = std::collections::HashMap::new();
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return map };
+    let mut ai = 0u32;
+    while let Ok(adapter) = unsafe { factory.EnumAdapters1(ai) } {
+        ai += 1;
+        let gpu_name = unsafe { adapter.GetDesc1() }.map(|d| crate::win32::from_wide(&d.Description)).unwrap_or_default();
+        let mut oi = 0u32;
+        while let Ok(output) = unsafe { adapter.EnumOutputs(oi) } {
+            oi += 1;
+            let Ok(out6) = output.cast::<IDXGIOutput6>() else { continue };
+            let Ok(desc) = (unsafe { out6.GetDesc1() }) else { continue };
+            let dev = crate::win32::from_wide(&desc.DeviceName);
+            let hdr = desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+            map.insert(
+                dev,
+                json!({
+                    "adapter": gpu_name,
+                    "bitsPerColor": desc.BitsPerColor,
+                    "hdr": hdr,
+                    "colorSpace": if hdr { "HDR" } else { "SDR" },
+                    "peakNits": desc.MaxLuminance.round() as u32,
+                    "maxFullFrameNits": desc.MaxFullFrameLuminance.round() as u32,
+                    "minNits": (desc.MinLuminance * 1000.0).round() / 1000.0,
+                }),
+            );
+        }
+    }
+    map
+}
+
+/// Every monitor: device, primary, rect, work area, refresh rate, DPI scale, and DXGI HDR / bit depth / peak brightness.
 pub fn monitors() -> Vec<Value> {
     use windows::Win32::Foundation::{LPARAM, RECT};
     use windows::Win32::Graphics::Gdi::{
@@ -232,6 +267,18 @@ pub fn monitors() -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     unsafe {
         let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut out as *mut Vec<Value> as isize));
+    }
+    let dxgi = dxgi_display_info();
+    for m in &mut out {
+        if let Some(dev) = m.get("device").and_then(Value::as_str) {
+            if let Some(info) = dxgi.get(dev) {
+                if let (Some(obj), Some(extra)) = (m.as_object_mut(), info.as_object()) {
+                    for (k, v) in extra {
+                        obj.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
     }
     out
 }

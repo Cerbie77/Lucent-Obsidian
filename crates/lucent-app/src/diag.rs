@@ -56,8 +56,11 @@ pub fn screens_line(monitors: &[Value]) -> String {
             let r = &m["rect"];
             let scale = m["scale"].as_f64().map(|s| format!(" · {} %", (s * 100.0).round())).unwrap_or_default();
             let hz = m["refreshHz"].as_u64().map(|h| format!(" · {h} Hz")).unwrap_or_default();
+            let bpc = m["bitsPerColor"].as_u64().filter(|&b| b > 0).map(|b| format!(" · {b}-bit")).unwrap_or_default();
+            let cs = m["colorSpace"].as_str().map(|c| format!(" · {c}")).unwrap_or_default();
+            let nits = m["peakNits"].as_u64().filter(|&n| n > 0).map(|n| format!(" · {n} nits")).unwrap_or_default();
             let stretched = m["squeeze"].as_f64().filter(|s| *s != 1.0).map(|s| format!(" · stretched ×{:.2}", 1.0 / s)).unwrap_or_default();
-            format!("{}×{}{scale}{stretched}{hz}{}", r[2], r[3], if m["primary"] == true { " ★" } else { "" })
+            format!("{}×{}{scale}{stretched}{hz}{bpc}{cs}{nits}{}", r[2], r[3], if m["primary"] == true { " ★" } else { "" })
         })
         .collect::<Vec<_>>()
         .join("   ")
