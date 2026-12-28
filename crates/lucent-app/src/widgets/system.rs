@@ -337,6 +337,30 @@ fn monitor(ui: &mut Ui, r: [f32; 4], clear: &mut ClearRam) -> f32 {
     ui.label_ltr(&up, TX, 400, ui.at([x + 10.0, 0.0, chart, 0.0], dw, chart - dw), chart - dw, cy, if ui.rtl() { Align::End } else { Align::Start }, accent);
     y += row_h + gap;
 
+    // Optional live hardware sensors strip (LibreHardwareMonitor / OpenHardwareMonitor)
+    let mut sensor_parts: Vec<String> = Vec::new();
+    if let Some(t) = num(last, "cpuTempC") {
+        sensor_parts.push(format!("CPU {:.0}°C", t));
+    }
+    if let Some(w) = num(last, "cpuPowerW") {
+        sensor_parts.push(format!("{:.0} W", w));
+    }
+    if let Some(t) = num(last, "gpuTempC") {
+        sensor_parts.push(format!("GPU {:.0}°C", t));
+    }
+    if let Some(w) = num(last, "gpuPowerW") {
+        sensor_parts.push(format!("{:.0} W", w));
+    }
+    if let Some(rpm) = num(last, "gpuFanRpm") {
+        sensor_parts.push(format!("{:.0} RPM", rpm));
+    }
+    if !sensor_parts.is_empty() {
+        let sh = 10.0 + 16.0 + 10.0;
+        let line = sensor_parts.join(" · ");
+        block(ui, [r[0], y, r[2], sh], glyph::CPU, AMBER, lucent_core::i18n::bi(l, "Capteurs", "Sensors"), &line);
+        y += sh + gap;
+    }
+
     // Apps using the most memory (wide)
     let top_mem = list(details, "topMemory");
     let rows = top_mem.len().max(1) as f32;
