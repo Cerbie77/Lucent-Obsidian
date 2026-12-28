@@ -5363,7 +5363,7 @@ mod tests {
         let menu = d.menu.clone().unwrap();
         let labels: Vec<&str> = menu.entries.iter().map(|e| e.label.as_ref()).collect();
         assert!(matches!(menu.entries[1].label, std::borrow::Cow::Owned(_)));
-        assert_eq!(labels[..10], ["Most visited", "Page 0", "Page 1", "Page 2", "Page 3", "Page 4", "Recent files", "notes.txt", "New window", "Private"]);
+        assert_eq!(labels[..10], ["Most visited", "Page 0", "Page 1", "Page 2", "Page 3", "Page 4", "Recent Files", "notes.txt", "New window", "Private"]);
         assert_eq!(menu.entries.len(), before.entries.len() + 10);
         assert!(menu.rect[1] >= 8.0, "the whole list fits");
         // A name is not a button; a row runs its own command, once.

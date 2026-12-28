@@ -435,13 +435,13 @@ mod tests {
 
     #[test]
     fn an_order_offers_the_right_change_in_both_languages() {
-        offers("activate the sound", Lang::En, "Lucent sounds: on");
-        offers("turn off bar sounds", Lang::En, "Lucent sounds: off");
-        offers("active les sons de la barre", Lang::Fr, "Lucent sounds: on");
+        offers("activate the sound", Lang::En, "Lucent Sounds: on");
+        offers("turn off bar sounds", Lang::En, "Lucent Sounds: off");
+        offers("active les sons de la barre", Lang::Fr, "Lucent Sounds: on");
         offers("put the bar on the left", Lang::En, "Position: Left");
         offers("use 24 hour time", Lang::En, "Clock: 24 h");
         offers("mets la barre en haut", Lang::Fr, "Position: Top");
-        offers("show seconds on the clock", Lang::En, "Show seconds: on");
+        offers("show seconds on the clock", Lang::En, "Show Seconds: on");
         assert!(changes("turn off bar sounds", Lang::En, &Settings::default()).0.iter().all(|c| !c.text.ends_with(": on")), "off never offers on");
     }
 
@@ -455,8 +455,8 @@ mod tests {
     #[test]
     fn only_a_rows_own_values_are_applied() {
         let mut s = Settings::default();
-        let c = changes("turn on bar sounds", Lang::En, &s).0.into_iter().find(|c| c.text == "Lucent sounds: on").unwrap();
-        assert!(apply(&mut s, &c, Lang::En).is_some_and(|(what, _)| what == "Lucent sounds") && s.bar_sounds);
+        let c = changes("turn on bar sounds", Lang::En, &s).0.into_iter().find(|c| c.text == "Lucent Sounds: on").unwrap();
+        assert!(apply(&mut s, &c, Lang::En).is_some_and(|(what, _)| what == "Lucent Sounds") && s.bar_sounds);
         assert_eq!(apply(&mut s, &Change { value: "maybe".into(), ..c.clone() }, Lang::En), None);
         assert_eq!(apply(&mut s, &Change { row: 9999, ..c }, Lang::En), None);
         // Sliders stay in their range; the barred rows are never offered nor applied.
@@ -478,7 +478,7 @@ mod tests {
     fn a_big_model_sees_every_open_setting_and_its_words_are_checked() {
         let mut s = Settings::default();
         let list = catalog(&s);
-        assert!(list.contains("Lucent sounds [") && !list.contains(&row_title(Lang::En, table().rows.iter().position(|r| matches!(r.label, Label::Key("settings.adminKeys"))).unwrap())));
+        assert!(list.contains("Lucent Sounds [") && !list.contains(&row_title(Lang::En, table().rows.iter().position(|r| matches!(r.label, Label::Key("settings.adminKeys"))).unwrap())));
         // Every listed value is one `apply` takes.
         for (i, r) in table().rows.iter().enumerate().filter(|(_, r)| !barred(r.label)) {
             if let Ctl::Seg { values, name, .. } = r.ctl {

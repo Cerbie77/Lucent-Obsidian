@@ -692,16 +692,16 @@ const DOCK_TABLE: [[&str; 12]; 17] = [
     // en
     [
         "Open",
-        "New window",
+        "New Window",
         "Pin to Lucent",
-        "Unpin from Lucent",
-        "Close window",
-        "Close all windows",
-        "No apps",
+        "Unpin From Lucent",
+        "Close Window",
+        "Close All Windows",
+        "No Apps",
         "Settings",
         "Restore Windows Taskbar & Quit",
-        "Show desktop",
-        "Start and system",
+        "Show Desktop",
+        "Start and System",
         "Minimized",
     ],
     // es
