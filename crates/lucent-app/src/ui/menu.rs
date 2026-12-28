@@ -28,6 +28,7 @@ pub enum Action {
     AddWidgets,
     Settings,
     ToggleTaskbar,
+    ToggleGameMode,
     Quit,
     /// « Retirer <widget> » (Lucent's widget menu): the widget melts out of the bar.
     RemoveWidget,
@@ -209,6 +210,7 @@ impl Action {
             Action::AddWidgets => "layout-grid",
             Action::Settings => "settings",
             Action::ToggleTaskbar => "monitor",
+            Action::ToggleGameMode => "gamepad-2",
             Action::Quit => "power",
             Action::RemoveWidget => "trash-2",
             Action::LockWidgets => "lock",

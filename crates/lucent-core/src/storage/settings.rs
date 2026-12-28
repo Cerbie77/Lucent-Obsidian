@@ -465,6 +465,30 @@ pub struct Settings {
     /// « Mode jeu »: a game in front (Steam, Epic, Riot, Xbox… folders), even in a window, hides the dock on its
     /// screen like a fullscreen app. On by default.
     pub game_mode: bool,
+    /// Automatically enable Windows Do Not Disturb while Game Mode is active (restored on exit if Lucent turned it on).
+    pub game_auto_dnd: bool,
+    /// Defer update notification toasts until Game Mode exits.
+    pub game_suppress_updates: bool,
+    /// Pause background API/weather/provider polling while Game Mode is active.
+    pub game_pause_polling: bool,
+    /// Suspend live glass DXGI capture on remaining bars while Game Mode is active.
+    pub game_suspend_glass: bool,
+    /// Freeze ambient cover colors and theme animations while Game Mode is active.
+    pub game_freeze_animations: bool,
+    /// Show a brief session duration summary toast when leaving a game session (>= 1 min).
+    pub game_session_summary: bool,
+    /// Leave / alt-tab grace duration in ms before Game Mode exits (0 ..= 5000).
+    pub game_leave_grace_ms: f64,
+    /// Windows power plan preset while gaming: "" (keep) | "high" | "balanced" | "ultimate".
+    pub game_power_plan: String,
+    /// Optional audio output device ID to switch to during Game Mode ("" = keep current).
+    pub game_audio_device: String,
+    /// Display name of `game_audio_device`.
+    pub game_audio_device_name: String,
+    /// Comma-separated executable names to always treat as games.
+    pub game_include_exes: String,
+    /// Comma-separated executable names to never treat as games.
+    pub game_exclude_exes: String,
     /// « Changer l'icône… »: dock apps drawn with the user's own picture (app id -> `widget_media` file name).
     pub app_icons: std::collections::BTreeMap<String, String>,
     /// « Pack d'icônes »: every app icon redrawn in one style (`ui::iconpack::PACKS`); « original » leaves them alone.
@@ -700,6 +724,18 @@ impl Default for Settings {
             bar_follow: "off".into(),
             lights_out: false,
             game_mode: true,
+            game_auto_dnd: false,
+            game_suppress_updates: true,
+            game_pause_polling: true,
+            game_suspend_glass: false,
+            game_freeze_animations: true,
+            game_session_summary: true,
+            game_leave_grace_ms: 350.0,
+            game_power_plan: String::new(),
+            game_audio_device: String::new(),
+            game_audio_device_name: String::new(),
+            game_include_exes: String::new(),
+            game_exclude_exes: String::new(),
             quick_toggles: ["wifi", "bluetooth", "hotspot", "focus"].map(String::from).to_vec(),
             widget_options: std::collections::BTreeMap::new(),
             volume_step: 2.0,

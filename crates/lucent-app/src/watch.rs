@@ -91,6 +91,7 @@ struct State {
     hide_on_fullscreen: bool,
     hide_on_maximized: bool,
     game_mode: bool,
+    game_leave_grace: Option<Duration>,
     edge: Option<DockEdge>,
     /// « Seulement sur le bureau »: an app window in front slides the dock away like auto-hide.
     desktop_only: bool,
@@ -107,6 +108,8 @@ pub struct Rules {
     pub hide_on_maximized: bool,
     /// « Mode jeu »: a game in front (even windowed) hides the dock on its screen.
     pub game_mode: bool,
+    /// Leave / alt-tab grace duration before Game Mode exits.
+    pub game_leave_grace: Duration,
     pub edge: DockEdge,
     pub desktop_only: bool,
     /// A game takes the dock of its own screen only, not every dock.
@@ -129,6 +132,7 @@ impl Watch {
         let mut s = self.state.lock();
         s.generation += 1;
         (s.docks, s.auto_hide, s.hide_on_fullscreen, s.edge, s.desktop_only, s.game_mode, s.keep_others) = (docks, r.auto_hide, r.hide_on_fullscreen, Some(r.edge), r.desktop_only, r.game_mode, r.keep_others);
+        s.game_leave_grace = Some(r.game_leave_grace);
         s.hide_on_maximized = r.hide_on_maximized;
         s.adaptive_keep_stretched = r.adaptive_keep_stretched;
         s.adaptive_split_stretch = r.adaptive_split_stretch;
@@ -247,7 +251,7 @@ fn reconcile_docks(per: &mut Vec<PerDock>, docks: &[Dock]) {
 
 /// Hold `gaming` across transient NULL/staging/overlay foreground flickers so topmost windows never flash over a game.
 /// Returns `(gaming, fast_poll)`.
-fn resolve_gaming(was_gaming: bool, game_mode: bool, fg: Option<&ForegroundInfo>, un_game_since: &mut Option<Instant>, now: Instant) -> (bool, bool) {
+fn resolve_gaming(was_gaming: bool, game_mode: bool, fg: Option<&ForegroundInfo>, un_game_since: &mut Option<Instant>, now: Instant, leave_grace: Duration) -> (bool, bool) {
     if !game_mode {
         *un_game_since = None;
         return (false, false);
@@ -262,7 +266,7 @@ fn resolve_gaming(was_gaming: bool, game_mode: bool, fg: Option<&ForegroundInfo>
     }
     let since = *un_game_since.get_or_insert(now);
     let transient_shell = fg.is_none_or(|f| matches!(f.class.as_str(), "ForegroundStaging" | "TaskSwitcherOverlayWnd"));
-    let grace = if transient_shell { NULL_FG_GRACE } else { GAME_LEAVE_GRACE };
+    let grace = if transient_shell { NULL_FG_GRACE } else { leave_grace };
     let hold = now.duration_since(since) < grace;
     if !hold {
         *un_game_since = None;
@@ -422,7 +426,7 @@ fn run<E: From<Event> + std::fmt::Debug>(state: Arc<Mutex<State>>, poke: Receive
     let mut was_gaming = false;
     let mut un_game_since: Option<Instant> = None;
     loop {
-        let (docks, auto_hide, hide_full, hide_max, edge, desktop_only, game_mode, keep_others, adaptive_keep_stretched, adaptive_split_stretch) = {
+        let (docks, auto_hide, hide_full, hide_max, edge, desktop_only, game_mode, game_leave_grace, keep_others, adaptive_keep_stretched, adaptive_split_stretch) = {
             let mut s = state.lock();
             if s.generation != generation {
                 generation = s.generation;
@@ -433,7 +437,7 @@ fn run<E: From<Event> + std::fmt::Debug>(state: Arc<Mutex<State>>, poke: Receive
                     st.auto = AutoHide::default();
                 }
             }
-            (s.docks.clone(), s.auto_hide, s.hide_on_fullscreen, s.hide_on_maximized, s.edge.unwrap_or(DockEdge::Bottom), s.desktop_only, s.game_mode, s.keep_others, s.adaptive_keep_stretched, s.adaptive_split_stretch)
+            (s.docks.clone(), s.auto_hide, s.hide_on_fullscreen, s.hide_on_maximized, s.edge.unwrap_or(DockEdge::Bottom), s.desktop_only, s.game_mode, s.game_leave_grace.unwrap_or(GAME_LEAVE_GRACE), s.keep_others, s.adaptive_keep_stretched, s.adaptive_split_stretch)
         };
         let now = Instant::now();
         let front = unsafe { GetForegroundWindow() };
@@ -448,7 +452,7 @@ fn run<E: From<Event> + std::fmt::Debug>(state: Arc<Mutex<State>>, poke: Receive
         let landing = genie && lucent_core::win32::genie::landing(front);
         let mut fast = false;
         // « Mode jeu »: a game in front steps every dock back, on every screen, even in a window.
-        let (gaming, game_fast) = resolve_gaming(was_gaming, game_mode, fg.as_ref(), &mut un_game_since, now);
+        let (gaming, game_fast) = resolve_gaming(was_gaming, game_mode, fg.as_ref(), &mut un_game_since, now, game_leave_grace);
         fast |= game_fast;
         if gaming != was_gaming {
             was_gaming = gaming;
@@ -744,16 +748,16 @@ mod tests {
         let mut since = None;
         let t0 = Instant::now();
         // Transient NULL foreground keeps game mode active until NULL_FG_GRACE elapses.
-        assert_eq!(resolve_gaming(true, true, None, &mut since, t0), (true, true));
-        assert_eq!(resolve_gaming(true, true, None, &mut since, t0 + Duration::from_millis(500)), (true, true));
-        assert_eq!(resolve_gaming(true, true, None, &mut since, t0 + NULL_FG_GRACE + Duration::from_millis(1)), (false, false));
+        assert_eq!(resolve_gaming(true, true, None, &mut since, t0, GAME_LEAVE_GRACE), (true, true));
+        assert_eq!(resolve_gaming(true, true, None, &mut since, t0 + Duration::from_millis(500), GAME_LEAVE_GRACE), (true, true));
+        assert_eq!(resolve_gaming(true, true, None, &mut since, t0 + NULL_FG_GRACE + Duration::from_millis(1), GAME_LEAVE_GRACE), (false, false));
         // Brief non-game overlay flicker (< 350 ms) holds, then exits once sustained.
         let chrome = fg("Chrome_WidgetWin_1", mon, false);
-        assert_eq!(resolve_gaming(true, true, Some(&chrome), &mut since, t0), (true, true));
-        assert_eq!(resolve_gaming(true, true, Some(&chrome), &mut since, t0 + GAME_LEAVE_GRACE + Duration::from_millis(1)), (false, false));
+        assert_eq!(resolve_gaming(true, true, Some(&chrome), &mut since, t0, GAME_LEAVE_GRACE), (true, true));
+        assert_eq!(resolve_gaming(true, true, Some(&chrome), &mut since, t0 + GAME_LEAVE_GRACE + Duration::from_millis(1), GAME_LEAVE_GRACE), (false, false));
         // Lucent's own foreground (e.g. Win key Search) leaves immediately.
         let own = ForegroundInfo { own_process: true, ..chrome };
-        assert_eq!(resolve_gaming(true, true, Some(&own), &mut since, t0), (false, false));
+        assert_eq!(resolve_gaming(true, true, Some(&own), &mut since, t0, GAME_LEAVE_GRACE), (false, false));
     }
     #[test]
     fn split_screen_windows_count_as_maximized_coverage() {

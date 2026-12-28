@@ -15,8 +15,25 @@ use super::chat::Turn;
 /// What a local model's id starts with in the chat (`local:gemma3:1b`).
 pub const PREFIX: &str = "local:";
 const API: &str = "http://127.0.0.1:11434";
-/// Default OpenAI-compatible local server URL for LM Studio (also compatible with BionicGPT / llama.cpp / vLLM).
+/// Default OpenAI-compatible local server URL for LM Studio.
 pub const LM_STUDIO_URL: &str = "http://127.0.0.1:1234/v1";
+/// Default OpenAI-compatible server URL for BionicGPT / self-hosted OpenAI gateways.
+pub const BIONIC_URL: &str = "http://localhost:8080/v1";
+
+/// Default base URL for the selected local AI backend. Pure.
+pub fn default_url(backend: &str) -> &'static str {
+    match backend {
+        "lm-studio" => LM_STUDIO_URL,
+        "bionic" => BIONIC_URL,
+        _ => "http://127.0.0.1:11434",
+    }
+}
+
+/// Returns `configured` if non-empty, otherwise the default URL for `backend`. Pure.
+pub fn effective_url<'a>(backend: &str, configured: &'a str) -> &'a str {
+    let trimmed = configured.trim();
+    if trimmed.is_empty() { default_url(backend) } else { trimmed }
+}
 const INSTALLER_URL: &str = "https://ollama.com/download/OllamaSetup.exe";
 /// A first reply loads the model into memory first, which takes a while on a slow disk.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(300);
@@ -179,7 +196,31 @@ pub async fn chat_ids() -> Vec<String> {
     models().await.map(|m| m.into_iter().map(|(n, _)| format!("{PREFIX}{n}")).collect()).unwrap_or_default()
 }
 
-/// Everything Settings shows: `{ installed, running, models: [{ name, size }], job, pc, speed: { <model>: { fit, tps } } }`.
+/// Status payload for LM Studio, BionicGPT, or any OpenAI-compatible `/v1` server.
+pub async fn openai_status(backend: &str, base_url: &str, api_key: Option<&str>) -> Value {
+    let target = effective_url(backend, base_url);
+    let url = openai_endpoint(target, "/models");
+    match openai_models(target, api_key).await {
+        Ok(listed) => json!({
+            "backend": backend,
+            "endpoint": url,
+            "installed": true,
+            "running": true,
+            "error": Value::Null,
+            "models": listed.into_iter().map(|(name, size)| json!({ "name": name, "size": size })).collect::<Vec<_>>(),
+        }),
+        Err(err) => json!({
+            "backend": backend,
+            "endpoint": url,
+            "installed": false,
+            "running": false,
+            "error": err,
+            "models": [],
+        }),
+    }
+}
+
+/// Everything Settings shows: `{ backend, installed, running, models: [{ name, size }], job, pc, speed: { <model>: { fit, tps } } }`.
 pub async fn status() -> Value {
     let listed = models().await;
     let job = JOB.lock().unwrap().clone();
@@ -194,6 +235,7 @@ pub async fn status() -> Value {
         speed.insert(name.clone(), speed_json(pc, *bytes as f64, active));
     }
     json!({
+        "backend": "ollama",
         "pc": { "gpu": pc.gpu, "vram": pc.vram, "ram": pc.ram, "ramMts": pc.ram_mts },
         "speed": speed,
         "installed": exe().is_some(),
@@ -746,6 +788,9 @@ mod tests {
         assert_eq!(openai_endpoint("", "/models"), "http://127.0.0.1:1234/v1/models");
         assert_eq!(openai_endpoint("http://127.0.0.1:1234", "/chat/completions"), "http://127.0.0.1:1234/v1/chat/completions");
         assert_eq!(openai_endpoint("https://bionic.example.com/v1/", "/models"), "https://bionic.example.com/v1/models");
+        assert_eq!(default_url("lm-studio"), "http://127.0.0.1:1234/v1");
+        assert_eq!(default_url("bionic"), "http://localhost:8080/v1");
+        assert_eq!(default_url("ollama"), "http://127.0.0.1:11434");
         assert!(is_local_or_https("http://127.0.0.1:1234/v1"));
         assert!(is_local_or_https("http://localhost:8000/v1"));
         assert!(is_local_or_https("https://bionic.example.com/v1"));

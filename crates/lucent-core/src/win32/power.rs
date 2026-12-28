@@ -193,6 +193,73 @@ mod tests {
         assert_eq!(PowerAction::Lock.shutdown_args(), None);
         assert_eq!(PowerAction::Sleep.shutdown_args(), None);
     }
+
+    #[test]
+    fn power_plan_guid_helpers() {
+        assert!(valid_guid("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"));
+        assert!(!valid_guid("8c5e7fda; calc.exe"));
+        assert!(!valid_guid(""));
+        assert_eq!(
+            parse_active_guid("Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)"),
+            Some("381b4222-f694-41f0-9685-ff5bb260df2e".into())
+        );
+    }
+}
+
+/// Validates a canonical Windows power scheme GUID (`8-4-4-4-12` hex). Pure.
+pub fn valid_guid(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 36 {
+        return false;
+    }
+    b.iter().enumerate().all(|(i, &c)| match i {
+        8 | 13 | 18 | 23 => c == b'-',
+        _ => c.is_ascii_hexdigit(),
+    })
+}
+
+/// Extracts the active power scheme GUID from `powercfg /getactivescheme` output. Pure.
+pub fn parse_active_guid(out: &str) -> Option<String> {
+    out.split_whitespace().find(|tok| valid_guid(tok)).map(|s| s.to_ascii_lowercase())
+}
+
+/// Reads the currently active Windows power scheme GUID.
+pub fn active_power_plan() -> Option<String> {
+    let out = Command::new("powercfg").arg("/getactivescheme").creation_flags(CREATE_NO_WINDOW.0).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_active_guid(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Resolves a Game Mode preset (`"high"` | `"balanced"` | `"ultimate"`) to an installed scheme GUID.
+pub fn resolve_power_plan(preset: &str) -> Option<String> {
+    const BALANCED: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
+    const HIGH: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+    const ULTIMATE: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
+    match preset {
+        "balanced" => Some(BALANCED.into()),
+        "high" => Some(HIGH.into()),
+        "ultimate" => {
+            let list = Command::new("powercfg").arg("/list").creation_flags(CREATE_NO_WINDOW.0).output().ok();
+            let text = list.map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase()).unwrap_or_default();
+            if text.contains(ULTIMATE) {
+                Some(ULTIMATE.into())
+            } else {
+                Some(HIGH.into())
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Switches the active Windows power scheme to a validated GUID.
+pub fn set_power_plan(guid: &str) -> Result<(), String> {
+    if !valid_guid(guid) {
+        return Err("invalid power plan GUID".into());
+    }
+    let ok = Command::new("powercfg").args(["/setactive", guid]).creation_flags(CREATE_NO_WINDOW.0).status().map_err(|e| e.to_string())?.success();
+    if ok { Ok(()) } else { Err(format!("powercfg /setactive {guid}")) }
 }
 
 /// The PC actually has a battery (a laptop, tablet or handheld). A desktop reports "no system battery" on mains

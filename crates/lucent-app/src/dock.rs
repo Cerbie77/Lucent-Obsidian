@@ -3864,6 +3864,12 @@ impl Dock {
                 } else {
                     i18n::bi(self.lang, "Masquer la barre des tâches Windows", "Hide Windows taskbar")
                 };
+                let gm_label = if self.settings.game_mode {
+                    i18n::bi(self.lang, "Désactiver le Mode jeu", "Disable Game Mode")
+                } else {
+                    i18n::bi(self.lang, "Activer le Mode jeu", "Enable Game Mode")
+                };
+                entries.insert(q, menu::Entry { action: menu::Action::ToggleGameMode, label: gm_label.into(), icon: ' ', enabled: true, separator_before: false });
                 entries.insert(q, menu::Entry { action: menu::Action::ToggleTaskbar, label: label.into(), icon: ' ', enabled: true, separator_before: false });
             }
         }
@@ -4141,6 +4147,10 @@ impl Dock {
             (Action::Settings, _) => Some(Command::Settings),
             (Action::ToggleTaskbar, _) => {
                 self.settings.taskbar_mode = if self.settings.taskbar_mode == "completely_hidden" { "native".into() } else { "completely_hidden".into() };
+                Some(Command::Apply(NewSettings(Box::new(self.settings.clone()))))
+            }
+            (Action::ToggleGameMode, _) => {
+                self.settings.game_mode = !self.settings.game_mode;
                 Some(Command::Apply(NewSettings(Box::new(self.settings.clone()))))
             }
             (Action::AddWidgets, _) => Some(Command::AddWidgets),

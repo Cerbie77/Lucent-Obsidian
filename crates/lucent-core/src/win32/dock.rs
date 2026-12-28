@@ -235,18 +235,59 @@ pub fn is_wallpaper_path(path: &str) -> bool {
         || p.contains("\\lively wallpaper\\")
 }
 
-/// (`is_game_path`, `is_wallpaper_path`) for a process, remembered per pid (the foreground poll runs every 150 ms).
+/// Custom Game Mode include/exclude executable lists (lowercased file names) + generation counter.
+static GAME_LISTS: once_cell::sync::Lazy<parking_lot::Mutex<(Vec<String>, Vec<String>, u64)>> =
+    once_cell::sync::Lazy::new(|| parking_lot::Mutex::new((Vec::new(), Vec::new(), 0)));
+
+fn parse_exe_list(raw: &str) -> Vec<String> {
+    raw.split([',', ';', '\n'])
+        .map(|s| s.trim().replace('/', "\\"))
+        .filter_map(|s| s.rsplit('\\').next().map(|f| f.trim().to_ascii_lowercase()))
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// Update custom Game Mode include/exclude executable lists (comma-separated exe names).
+pub fn set_game_lists(include: &str, exclude: &str) {
+    let inc = parse_exe_list(include);
+    let exc = parse_exe_list(exclude);
+    let mut g = GAME_LISTS.lock();
+    if g.0 != inc || g.1 != exc {
+        g.0 = inc;
+        g.1 = exc;
+        g.2 = g.2.wrapping_add(1);
+    }
+}
+
+/// Game-path decision with user-configured exclude/include executable lists (exclude wins). Pure.
+pub fn is_game_path_with(path: &str, include: &[String], exclude: &[String]) -> bool {
+    let p = path.to_lowercase().replace('/', "\\");
+    let exe = p.rsplit('\\').next().unwrap_or("");
+    if exclude.iter().any(|e| e == exe) {
+        return false;
+    }
+    if include.iter().any(|i| i == exe) {
+        return true;
+    }
+    is_game_path(path)
+}
+
+/// (`is_game_path_with`, `is_wallpaper_path`) for a process, remembered per pid (the foreground poll runs every 150 ms).
 fn kind_pid(pid: u32) -> (bool, bool) {
     use std::sync::Mutex;
-    static LAST: Mutex<(u32, (bool, bool))> = Mutex::new((0, (false, false)));
+    static LAST: Mutex<(u32, u64, (bool, bool))> = Mutex::new((0, u64::MAX, (false, false)));
+    let (inc, exc, generation) = {
+        let g = GAME_LISTS.lock();
+        (g.0.clone(), g.1.clone(), g.2)
+    };
     if let Ok(l) = LAST.lock() {
-        if l.0 == pid && pid != 0 {
-            return l.1;
+        if l.0 == pid && l.1 == generation && pid != 0 {
+            return l.2;
         }
     }
-    let kind = super::apps_enum::process_image_path(pid).map_or((false, false), |p| (is_game_path(&p), is_wallpaper_path(&p)));
+    let kind = super::apps_enum::process_image_path(pid).map_or((false, false), |p| (is_game_path_with(&p, &inc, &exc), is_wallpaper_path(&p)));
     if let Ok(mut l) = LAST.lock() {
-        *l = (pid, kind);
+        *l = (pid, generation, kind);
     }
     kind
 }
@@ -646,5 +687,15 @@ mod fullscreen_tests {
         // Per-monitor isolation: fullscreen on monitor 1 never hides monitor 2.
         let m2 = RECT { left: 1920, top: 0, right: 3840, bottom: 1080 };
         assert!(!should_hide_for(Some(&win(m, false, false, false)), m2, true));
+    }
+
+    #[test]
+    fn custom_game_lists_override_auto_detection() {
+        let inc = parse_exe_list("mygame.exe, C:\\Apps\\CustomSim.EXE");
+        let exc = parse_exe_list("vlc.exe, cyberpunk2077.exe");
+        assert!(is_game_path_with("D:\\Games\\mygame.exe", &inc, &exc));
+        assert!(is_game_path_with("C:\\Apps\\CustomSim.exe", &inc, &exc));
+        assert!(!is_game_path_with("C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe", &inc, &exc));
+        assert!(!is_game_path_with("C:\\Program Files\\VideoLAN\\vlc.exe", &inc, &exc));
     }
 }

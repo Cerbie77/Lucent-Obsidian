@@ -357,8 +357,10 @@ enum Custom {
     TraySize,
     /// Settings › AI Chat: each AI of the chat, its state and its one action.
     AiAccounts,
-    /// Settings › AI Chat: Ollama and its models.
+    /// Settings › AI Chat: Ollama / LM Studio / Bionic / OpenAI models and status.
     LocalAi,
+    /// Settings › Gaming: optional audio output device override while gaming.
+    GameAudio,
     /// The bar's own colour (`looks::color_block`).
     BarColor,
     /// Settings › Wallpaper: which screen, and the pictures.
@@ -495,11 +497,14 @@ const AI_NOTE: f32 = 26.0;
 #[derive(Clone, Debug, PartialEq)]
 enum LocalItem {
     Status,
+    OpenAiStatus,
+    OpenAiEmpty,
     Job,
     /// What the scan found on this PC, and how to read the colours.
     Pc,
     Head(&'static str),
     Model(String, u64),
+    OpenAiModel(String),
     Suggest(usize),
     Custom,
 }
@@ -507,17 +512,31 @@ enum LocalItem {
 impl LocalItem {
     fn h(&self) -> f32 {
         match self {
-            LocalItem::Status => 40.0,
+            LocalItem::Status | LocalItem::OpenAiStatus => 40.0,
+            LocalItem::OpenAiEmpty => 28.0,
             LocalItem::Job => 38.0,
             LocalItem::Pc => 46.0,
             LocalItem::Head(_) => 30.0,
-            LocalItem::Model(..) | LocalItem::Suggest(_) => 42.0,
+            LocalItem::Model(..) | LocalItem::OpenAiModel(_) | LocalItem::Suggest(_) => 42.0,
             LocalItem::Custom => FIELD_H + 12.0,
         }
     }
 }
 
-fn local_items(v: &serde_json::Value) -> Vec<LocalItem> {
+fn local_items(v: &serde_json::Value, backend: &str) -> Vec<LocalItem> {
+    if backend != "ollama" {
+        let mut out = vec![LocalItem::OpenAiStatus];
+        if v["backend"].as_str() == Some(backend) && v["running"].as_bool() == Some(true) {
+            let models: Vec<String> = v["models"].as_array().into_iter().flatten().filter_map(|m| m["name"].as_str().map(str::to_string)).collect();
+            if models.is_empty() {
+                out.push(LocalItem::OpenAiEmpty);
+            } else {
+                out.push(LocalItem::Head("local.installed"));
+                out.extend(models.into_iter().map(LocalItem::OpenAiModel));
+            }
+        }
+        return out;
+    }
     use lucent_core::providers::local_ai::SUGGESTED;
     let mut out = vec![LocalItem::Status];
     let job = &v["job"];
@@ -1126,6 +1145,31 @@ fn calendar_status(c: &Ctx) -> String {
     }
 }
 
+fn game_display_info(_c: &Ctx) -> String {
+    static CACHE: parking_lot::Mutex<(Option<Instant>, String)> = parking_lot::Mutex::new((None, String::new()));
+    let mut cache = CACHE.lock();
+    if cache.0.is_some_and(|t| t.elapsed() < Duration::from_secs(5)) && !cache.1.is_empty() {
+        return cache.1.clone();
+    }
+    let mons = lucent_core::diagnostics::monitors();
+    let line = mons
+        .iter()
+        .find(|m| m["primary"].as_bool() == Some(true))
+        .or_else(|| mons.first())
+        .map(|m| {
+            let hz = m["refreshHz"].as_u64().map(|h| format!("{h} Hz")).unwrap_or_default();
+            let bits = m["bitsPerColor"].as_u64().map(|b| format!("{b}-bit")).unwrap_or_default();
+            let cs = m["colorSpace"].as_str().unwrap_or("");
+            let nits = m["peakNits"].as_u64().filter(|n| *n > 0).map(|n| format!("{n} nits")).unwrap_or_default();
+            let parts: Vec<&str> = [cs, &bits, &hz, &nits].into_iter().filter(|p| !p.is_empty()).collect();
+            parts.join(" · ")
+        })
+        .unwrap_or_default();
+    let out = if line.is_empty() { "Unavailable".into() } else { line };
+    *cache = (Some(Instant::now()), out.clone());
+    out
+}
+
 /// The MiniMax account row: the poller's state for the stored key, with the readable error (invalid key, wrong
 /// region…) when reading the quota failed; the same message the widget tile shows.
 fn minimax_status(c: &Ctx) -> String {
@@ -1570,6 +1614,38 @@ fn build() -> Table {
     b.sec(K("settings.gamePerformance"), None);
     b.row(K("settings.gameMode"), None, toggle!(game_mode));
     b.row(K("settings.ecoMode"), Some("settings.ecoModeHint"), toggle!(eco_mode));
+    b.row(Label::Bi("Ne pas déranger auto en jeu", "Auto Do Not Disturb in games"), None, toggle!(game_auto_dnd));
+    b.row(Label::Bi("Masquer les notifications de mise à jour en jeu", "Suppress update popups in games"), None, toggle!(game_suppress_updates));
+    b.row(Label::Bi("Mettre en pause les widgets arrière-plan", "Pause background widget polling in games"), None, toggle!(game_pause_polling));
+    b.row(Label::Bi("Suspendre le verre en direct sur les autres écrans", "Suspend live glass capture while gaming"), None, toggle!(game_suspend_glass));
+    b.row(Label::Bi("Figer les animations ambiantes en jeu", "Freeze ambient animations in games"), None, toggle!(game_freeze_animations));
+    b.row(Label::Bi("Résumé de fin de session de jeu", "Show session summary after exiting a game"), None, toggle!(game_session_summary));
+    b.row(
+        Label::Bi("Délai de sortie du Mode jeu", "Game Mode leave grace"),
+        None,
+        Ctl::Slider {
+            get: |s| s.game_leave_grace_ms,
+            set: |s, v| s.game_leave_grace_ms = v.clamp(0.0, 5000.0),
+            min: 0.0,
+            max: 5000.0,
+            step: 50.0,
+            fmt: |_, v| format!("{} ms", v.round() as u32),
+        },
+    );
+    b.row(
+        Label::Bi("Mode d'alimentation en jeu", "Power plan while gaming"),
+        None,
+        seg(&["", "balanced", "high", "ultimate"], |s| s.game_power_plan.clone(), |s, v| s.game_power_plan = v.into(), |l, v| match v {
+            "balanced" => lucent_core::i18n::bi(l, "Équilibré", "Balanced").into(),
+            "high" => lucent_core::i18n::bi(l, "Performances élevées", "High performance").into(),
+            "ultimate" => lucent_core::i18n::bi(l, "Ultime", "Ultimate").into(),
+            _ => lucent_core::i18n::bi(l, "Inchangé", "Keep current").into(),
+        }),
+    );
+    b.row(Label::Bi("Sortie audio en jeu", "Game audio output"), None, Ctl::Custom(Custom::GameAudio));
+    b.row(Label::Bi("Toujours traiter comme jeu (.exe)", "Always treat as game (.exe list)"), None, text!("game.exe, sim.exe", game_include_exes));
+    b.row(Label::Bi("Ne jamais traiter comme jeu (.exe)", "Never treat as game (.exe list)"), None, text!("vlc.exe, obs64.exe", game_exclude_exes));
+    b.row(Label::Bi("Écran principal actif", "Active primary display"), None, Ctl::Info(game_display_info, None));
 
     b.tab = Tab::Widgets;
     b.sec(K("settings.addWidgets"), Some("settings.addWidgetsDesc"));
@@ -1752,8 +1828,10 @@ fn build() -> Table {
             _ => "Ollama".into(),
         }),
     );
-    b.row(Label::Bi("URL IA locale (OpenAI /v1)", "Local AI URL (OpenAI /v1)"), None, text!("http://127.0.0.1:1234/v1", local_ai_url)).show = |s| s.local_ai_backend != "ollama";
-    b.row(Label::Bi("Clé API IA locale", "Local AI API key"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend != "ollama";
+    b.row(Label::Bi("URL LM Studio (OpenAI /v1)", "LM Studio URL (OpenAI /v1)"), None, text!("http://127.0.0.1:1234/v1", local_ai_url)).show = |s| s.local_ai_backend == "lm-studio";
+    b.row(Label::Bi("URL Bionic / OpenAI (/v1)", "Bionic / OpenAI URL (/v1)"), None, text!("http://localhost:8080/v1", local_ai_url)).show = |s| s.local_ai_backend == "bionic";
+    b.row(Label::Bi("Clé API LM Studio (optionnelle)", "LM Studio API key (optional)"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend == "lm-studio";
+    b.row(Label::Bi("Clé API Bionic / OpenAI", "Bionic / OpenAI API key"), None, Ctl::Secret("local_ai_api_key")).show = |s| s.local_ai_backend == "bionic";
     b.row(Label::None, None, Ctl::Custom(Custom::LocalAi));
     b.sec(K("dictation.title"), Some("dictation.desc"));
     b.row(K("dictation.on"), Some("dictation.onHint"), toggle!(dictation.enabled));
@@ -2100,6 +2178,7 @@ struct State {
     /// asks for the local status again, and how many times it asked (the AIs' own state is asked every 5th time).
     local_model: String,
     local_remove: Option<String>,
+    local_backend_asked: String,
     ai_poll: Option<Instant>,
     ai_ticks: u32,
     /// Gaming: the « Launcher » sub-tab shows; the app looked for there, and the last one asked.
@@ -2575,6 +2654,7 @@ impl State {
             modules: String::new(),
             local_model: String::new(),
             local_remove: None,
+            local_backend_asked: String::new(),
             ai_poll: None,
             ai_ticks: 0,
             color_end: false,
@@ -2891,7 +2971,8 @@ impl State {
             Custom::WallScreens => if self.screens > 1 { PILL_H } else { 0.0 },
             Custom::Walls(g) => looks::walls_h(g, self.inner_w, s, c.data),
             Custom::AiAccounts => AI_NOTE + lucent_core::providers::chat::CHAT_AIS.len() as f32 * AI_ROW,
-            Custom::LocalAi => local_items(c.data.get("local-ai")).iter().map(LocalItem::h).sum(),
+            Custom::LocalAi => local_items(c.data.get("local-ai"), &s.local_ai_backend).iter().map(LocalItem::h).sum(),
+            Custom::GameAudio => 32.0,
             Custom::Weather | Custom::Prayer => {
                 let mut h = 22.0 + FIELD_H;
                 if self.focus == Some(Focus::Place(k)) {
@@ -3444,18 +3525,73 @@ impl State {
         }
     }
 
-    /// Settings › AI Chat: Ollama (install, start), the models it has, and the ones it can download.
+    /// Settings › AI Chat: Ollama (install, start) or LM Studio / Bionic / OpenAI-compatible server status and models.
     fn local_block(&mut self, ui: &mut Ui, r: [f32; 4], s: &mut Settings, c: &Ctx, p: &mut Pending) {
         let lang = c.lang;
         let t = ui.t().clone();
+        let backend = s.local_ai_backend.clone();
+        if self.local_backend_asked != backend {
+            self.local_backend_asked = backend.clone();
+            p.acts.push(Act::LocalStatus);
+            ui.wake_in(0.3);
+        }
         let v = c.data.get("local-ai");
         let job = &v["job"];
         let busy = job["running"].as_bool() == Some(true);
         let mut y = r[1];
-        for item in local_items(v) {
+        for item in local_items(v, &backend) {
             let h = item.h();
             let cy = y + h / 2.0;
             match &item {
+                LocalItem::OpenAiStatus => {
+                    let same = v["backend"].as_str() == Some(backend.as_str());
+                    let on = same && v["running"].as_bool() == Some(true);
+                    let name = if backend == "lm-studio" { "LM Studio" } else { "Bionic / OpenAI" };
+                    let count = v["models"].as_array().map_or(0, Vec::len);
+                    let err = if same { v["error"].as_str() } else { None };
+                    let line = if !same {
+                        lucent_core::i18n::bi(lang, "Vérification du serveur…", "Checking server…").to_string()
+                    } else if on {
+                        format!("{} {name} · {count} model(s)", lucent_core::i18n::bi(lang, "Connecté à", "Connected to"))
+                    } else if let Some(e) = err {
+                        format!("{name} unreachable · {e}")
+                    } else {
+                        format!("{name} unreachable")
+                    };
+                    let test_lbl = lucent_core::i18n::bi(lang, "Tester", "Test");
+                    let ext_lbl = if backend == "lm-studio" {
+                        Some(("LM Studio", "https://lmstudio.ai"))
+                    } else {
+                        Some(("Docs", "https://github.com/bionic-gpt/bionic-gpt"))
+                    };
+                    let tw_btn = ui.measure(test_lbl, 12.0, 600) + 18.0;
+                    let ew_btn = if !on { ext_lbl.map_or(0.0, |(l, _)| ui.measure(l, 12.0, 600) + 18.0 + 8.0) } else { 0.0 };
+                    let right_w = tw_btn + ew_btn + 10.0;
+                    ui.quad(Quad::new(ui.at(r, 0.0, 8.0), cy - 4.0, 8.0, 8.0, if on { crate::widgets::ui::GREEN } else { t.muted }).radius(4.0));
+                    ui.label(&line, 12.5, 500, ui.at(r, 16.0, (r[2] - 16.0 - right_w).max(0.0)), (r[2] - 16.0 - right_w).max(0.0), cy, Align::Start, t.text);
+                    let tx = ui.at(r, r[2] - tw_btn, tw_btn);
+                    if ui.pill_button(tx, cy, test_lbl, 12.0, false).1 {
+                        p.acts.push(Act::LocalStatus);
+                        ui.wake_in(0.3);
+                    }
+                    if !on {
+                        if let Some((lbl, url)) = ext_lbl {
+                            let ew = ui.measure(lbl, 12.0, 600) + 18.0;
+                            let ex = ui.at(r, r[2] - tw_btn - 8.0 - ew, ew);
+                            if ui.pill_button(ex, cy, lbl, 12.0, false).1 {
+                                p.acts.push(Act::Open(url.into()));
+                            }
+                        }
+                    }
+                }
+                LocalItem::OpenAiEmpty => {
+                    let msg = lucent_core::i18n::bi(lang, "Aucun modèle chargé sur ce serveur.", "No models reported by this server yet.");
+                    ui.label(msg, 12.0, 400, ui.at(r, 0.0, r[2]), r[2], cy, Align::Start, t.muted);
+                }
+                LocalItem::OpenAiModel(name) => {
+                    let sub = if backend == "lm-studio" { "LM Studio" } else { "OpenAI /v1" };
+                    let _ = model_row(ui, r, cy, name, sub, None, None);
+                }
                 LocalItem::Status => {
                     let (state, action) = match (v["installed"].as_bool(), v["running"].as_bool()) {
                         (_, Some(true)) => ("local.running", None),
@@ -3682,6 +3818,32 @@ impl State {
             Custom::Walls(g) => self.walls_block(ui, g, r, s, lang, p),
             Custom::AiAccounts => self.ai_accounts_block(ui, r, c, p),
             Custom::LocalAi => self.local_block(ui, r, s, c, p),
+            Custom::GameAudio => {
+                let cur = if s.game_audio_device_name.is_empty() {
+                    lucent_core::i18n::bi(lang, "Inchangé (par défaut)", "Keep current (default)")
+                } else {
+                    s.game_audio_device_name.as_str()
+                };
+                let use_lbl = lucent_core::i18n::bi(lang, "Utiliser la sortie actuelle", "Use current output");
+                let clr_lbl = lucent_core::i18n::bi(lang, "Effacer", "Clear");
+                let uw = pill_w(ui, use_lbl, false);
+                let cw = if s.game_audio_device.is_empty() { 0.0 } else { pill_w(ui, clr_lbl, false) + 6.0 };
+                let tw = (r[2] - uw - cw - 12.0).max(0.0);
+                ui.label(cur, 12.0, 500, ui.at(r, 0.0, tw), tw, r[1] + 16.0, Align::Start, t.text);
+                if pills(ui, [ui.at(r, r[2] - uw - cw, uw), r[1] + 2.0, uw, PILL_H], &[(use_lbl.into(), None, false)], false).is_some() {
+                    let audio = lucent_core::win32::audio::latest();
+                    if audio.available && !audio.device_id.is_empty() {
+                        s.game_audio_device = audio.device_id;
+                        s.game_audio_device_name = audio.device_name;
+                        p.changed = true;
+                    }
+                }
+                if !s.game_audio_device.is_empty() && pills(ui, [ui.at(r, r[2] - cw + 6.0, cw - 6.0), r[1] + 2.0, cw - 6.0, PILL_H], &[(clr_lbl.into(), None, false)], false).is_some() {
+                    s.game_audio_device.clear();
+                    s.game_audio_device_name.clear();
+                    p.changed = true;
+                }
+            }
             Custom::Screens => {
                 if !s.bars_per_screen || self.screens < 2 {
                     return;

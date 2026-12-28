@@ -1558,6 +1558,14 @@ pub async fn refresh_all(app: &HostRef) {
 /// A weather widget is on screen. The Tauri app never says, so there it always counts as shown.
 static WEATHER_SHOWN: AtomicBool = AtomicBool::new(true);
 
+/// Temporarily paused (e.g. while Game Mode is active with `game_pause_polling`).
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Pause or resume background provider polling (weather, AI usage, revenue, etc.).
+pub fn set_paused(paused: bool) {
+    PAUSED.store(paused, Ordering::Relaxed);
+}
+
 /// The place last asked for and when to ask again. Held while asking, so two callers never ask twice.
 static WEATHER_NEXT: tokio::sync::Mutex<Option<(String, Instant)>> = tokio::sync::Mutex::const_new(None);
 
@@ -1602,6 +1610,9 @@ pub async fn run(app: HostRef) {
         refresh_all(&app).await;
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
+            if PAUSED.load(Ordering::Relaxed) {
+                continue;
+            }
             minute += 1;
             let (poll, simulation) = {
                 let s = app.settings();

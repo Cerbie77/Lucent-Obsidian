@@ -879,7 +879,8 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 let s = host.settings();
                 let local_ids = if s.local_ai_backend != "ollama" {
                     let key = secrets::get(host.db(), "local_ai_api_key");
-                    rt.block_on(local_ai::openai_models(&s.local_ai_url, key.as_deref()))
+                    let url = local_ai::effective_url(&s.local_ai_backend, &s.local_ai_url);
+                    rt.block_on(local_ai::openai_models(url, key.as_deref()))
                         .map(|m| m.into_iter().map(|(n, _)| format!("{}{n}", local_ai::PREFIX)).collect())
                         .unwrap_or_default()
                 } else {
@@ -904,7 +905,8 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 let set_up = host.settings();
                 if set_up.local_ai_backend != "ollama" {
                     let key = lucent_core::storage::secrets::get(host.db(), "local_ai_api_key");
-                    let answer = match local_ai::openai_reply(&set_up.local_ai_url, &model, &turns, key.as_deref()).await {
+                    let url = local_ai::effective_url(&set_up.local_ai_backend, &set_up.local_ai_url);
+                    let answer = match local_ai::openai_reply(url, &model, &turns, key.as_deref()).await {
                         Ok(text) => serde_json::json!({ "id": id, "who": who, "text": text }),
                         Err(error) => serde_json::json!({ "id": id, "who": who, "error": error }),
                     };
@@ -944,9 +946,28 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
         }
         Act::LocalStatus => {
             let host = host.clone();
-            rt.spawn(async move { host.emit("local-ai", lucent_core::providers::local_ai::status().await) });
+            let s = host.settings();
+            rt.spawn(async move {
+                use lucent_core::{providers::local_ai, storage::secrets};
+                let v = if s.local_ai_backend != "ollama" {
+                    let key = secrets::get(host.db(), "local_ai_api_key");
+                    local_ai::openai_status(&s.local_ai_backend, &s.local_ai_url, key.as_deref()).await
+                } else {
+                    local_ai::status().await
+                };
+                host.emit("local-ai", v);
+            });
         }
         Act::LocalStart => {
+            let s = host.settings();
+            if s.local_ai_backend != "ollama" {
+                let host = host.clone();
+                rt.spawn(async move {
+                    let key = lucent_core::storage::secrets::get(host.db(), "local_ai_api_key");
+                    host.emit("local-ai", lucent_core::providers::local_ai::openai_status(&s.local_ai_backend, &s.local_ai_url, key.as_deref()).await);
+                });
+                return;
+            }
             report("start Ollama", lucent_core::providers::local_ai::start());
             // Ollama takes a few seconds to answer once started.
             let host = host.clone();
@@ -963,6 +984,15 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             });
         }
         Act::LocalInstall | Act::LocalPull(_) | Act::LocalDelete(_) => {
+            let s = host.settings();
+            if s.local_ai_backend != "ollama" {
+                let host = host.clone();
+                rt.spawn(async move {
+                    let key = lucent_core::storage::secrets::get(host.db(), "local_ai_api_key");
+                    host.emit("local-ai", lucent_core::providers::local_ai::openai_status(&s.local_ai_backend, &s.local_ai_url, key.as_deref()).await);
+                });
+                return;
+            }
             let host = host.clone();
             rt.spawn(async move {
                 use lucent_core::providers::local_ai;
@@ -996,7 +1026,8 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                     let mut avail: Vec<String> = chat::CHAT_AIS.iter().filter(|p| chat::available(p, |n| secrets::get(host.db(), n))).map(|p| p.to_string()).collect();
                     let local_ids = if local_backend != "ollama" {
                         let key = secrets::get(host.db(), "local_ai_api_key");
-                        local_ai::openai_models(&local_url, key.as_deref()).await.map(|m| m.into_iter().map(|(n, _)| format!("{}{n}", local_ai::PREFIX)).collect()).unwrap_or_default()
+                        let url = local_ai::effective_url(&local_backend, &local_url);
+                        local_ai::openai_models(url, key.as_deref()).await.map(|m| m.into_iter().map(|(n, _)| format!("{}{n}", local_ai::PREFIX)).collect()).unwrap_or_default()
                     } else {
                         local_ai::chat_ids().await
                     };
@@ -1010,7 +1041,8 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 let res = if let Some(model) = target_who.strip_prefix(local_ai::PREFIX) {
                     if local_backend != "ollama" {
                         let key = secrets::get(host.db(), "local_ai_api_key");
-                        local_ai::openai_reply(&local_url, model, &turns, key.as_deref()).await
+                        let url = local_ai::effective_url(&local_backend, &local_url);
+                        local_ai::openai_reply(url, model, &turns, key.as_deref()).await
                     } else {
                         local_ai::reply(model, &turns, target_effort).await
                     }

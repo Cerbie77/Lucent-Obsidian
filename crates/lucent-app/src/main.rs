@@ -1483,6 +1483,16 @@ struct App {
     /// A game is in front (« Mode jeu »): nothing polled, the process in efficiency mode; the next
     /// working-set trim is due at this instant.
     gaming: Option<Instant>,
+    /// True when Game Mode turned Do Not Disturb on (so exit restores it).
+    game_dnd_set: bool,
+    /// Deferred update notification version while Game Mode suppresses popups.
+    pending_update_toast: Option<String>,
+    /// Previous Windows power scheme GUID saved on entering Game Mode.
+    game_prev_power_plan: Option<String>,
+    /// Previous default audio output device ID saved on entering Game Mode.
+    game_prev_audio_device: Option<String>,
+    /// Current Game Mode session start time and foreground app name.
+    game_started_at: Option<(Instant, String)>,
     /// The notch is shown over the game in front: what it shows is read.
     notch_over: bool,
     /// Screens with a fullscreen video in front: the dynamic notch hides there.
@@ -1864,12 +1874,56 @@ impl App {
         if on {
             self.toasts.dismiss_all();
             self.reset_toasts.dismiss_all();
+            if self.settings.game_auto_dnd && !self.settings.do_not_disturb {
+                self.game_dnd_set = true;
+                self.settings.do_not_disturb = true;
+            }
+            if !self.settings.game_power_plan.is_empty() {
+                if let Some(target) = lucent_core::win32::power::resolve_power_plan(&self.settings.game_power_plan) {
+                    let prev = lucent_core::win32::power::active_power_plan();
+                    if prev.as_deref() != Some(target.as_str()) {
+                        self.game_prev_power_plan = prev;
+                        let _ = lucent_core::win32::power::set_power_plan(&target);
+                    }
+                }
+            }
+            if !self.settings.game_audio_device.is_empty() {
+                let audio = lucent_core::win32::audio::latest();
+                if audio.available && !audio.device_id.is_empty() && audio.device_id != self.settings.game_audio_device {
+                    self.game_prev_audio_device = Some(audio.device_id);
+                    let _ = lucent_core::win32::audio::set_default_device(self.settings.game_audio_device.clone());
+                }
+            }
+            if self.settings.game_suspend_glass && self.capture_started {
+                graphics::set_paused(true);
+                for bar in self.bars.iter_mut().filter(|b| b.shown) {
+                    bar.upload_flat();
+                }
+            }
         } else {
+            if self.game_dnd_set {
+                self.game_dnd_set = false;
+                self.settings.do_not_disturb = false;
+            }
+            if let Some(prev) = self.game_prev_power_plan.take() {
+                let _ = lucent_core::win32::power::set_power_plan(&prev);
+            }
+            if let Some(prev) = self.game_prev_audio_device.take() {
+                let _ = lucent_core::win32::audio::set_default_device(prev);
+            }
+            if self.settings.game_suspend_glass && self.capture_started && self.body == Body::Live {
+                graphics::set_paused(false);
+                for bar in self.bars.iter_mut().filter(|b| b.shown) {
+                    bar.capture_rect = None;
+                    bar.sync_capture();
+                }
+            }
             // A timer that ended during the game says so now, on a bar that stays hidden too.
             for bar in self.bars.iter_mut().filter(|b| !b.shown) {
                 bar.wake_at = Some(Instant::now());
             }
         }
+        api_poller::set_paused(on && self.settings.game_pause_polling);
         lucent_core::win32::dock::set_gaming(on);
         lucent_core::win32::working_set::set_quiet(on);
         self.sync_demand();
@@ -1878,6 +1932,18 @@ impl App {
             p.panel.redraw();
         }
         lucent_core::win32::exit_log(&format!("lucent-obsidian: game mode {}", if on { "on, quiet" } else { "off" }));
+    }
+
+    fn show_update_toast(&mut self, event_loop: &ActiveEventLoop, ver: &str) {
+        let title = i18n::tr(self.lang, i18n::Text::UpdateAvailable).replace("{version}", ver);
+        let t = toast::Toast {
+            action_label: Some(i18n::bi(self.lang, "Mettre à jour", "Update now").into()),
+            action: Some(toast::ToastAction::Window { label: "update-now".into() }),
+            secondary_label: Some(i18n::ui(self.lang, "settings.title").into()),
+            secondary_action: Some(toast::ToastAction::Window { label: "settings".into() }),
+            ..toast::Toast::new(&format!("update-{ver}"), "success", &title, Some(i18n::bi(self.lang, "Nouvelle version disponible sur votre fork.", "A new release is ready to install.").to_string()))
+        };
+        self.toast(event_loop, t.lasting(15_000));
     }
 
     /// An icon a widget of dock `i` shows: from the decoded cache, else from the loader (it reaches every dock).
@@ -2607,6 +2673,13 @@ impl App {
         genie::set_title_bar_hook(false);
         self.bars.clear();
         set_overlays_hidden(false);
+        api_poller::set_paused(false);
+        if let Some(prev) = self.game_prev_power_plan.take() {
+            let _ = lucent_core::win32::power::set_power_plan(&prev);
+        }
+        if let Some(prev) = self.game_prev_audio_device.take() {
+            let _ = lucent_core::win32::audio::set_default_device(prev);
+        }
         lucent_core::win32::dock::set_gaming(false);
         // The taskbar and the work areas come back before anything else can go wrong.
         self.taskbar = None;
@@ -2993,12 +3066,33 @@ impl App {
                 }
             }
             watch::Event::Game(on) => {
-                self.set_gaming(on);
                 let mut pid = 0;
                 unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
+                if on && self.gaming.is_none() {
+                    let name = lucent_core::win32::apps_enum::process_image_path(pid)
+                        .and_then(|p| std::path::Path::new(&p).file_stem().map(|s| s.to_string_lossy().to_string()))
+                        .unwrap_or_else(|| "Game".into());
+                    self.game_started_at = Some((Instant::now(), name));
+                }
+                let finished = (!on).then(|| self.game_started_at.take()).flatten();
+                self.set_gaming(on);
                 // Once per game, and not again for one just started from the launcher.
                 if on && self.boosted.insert(pid) && self.boosted_at.is_none_or(|t| t.elapsed() > Duration::from_secs(180)) {
                     self.runner.send(Act::GameBoost);
+                }
+                if let Some((started, name)) = finished {
+                    let mins = started.elapsed().as_secs() / 60;
+                    if self.settings.game_session_summary && mins >= 1 {
+                        let dur = if mins >= 60 { format!("{} h {} min", mins / 60, mins % 60) } else { format!("{mins} min") };
+                        let title = i18n::bi(self.lang, "Session de jeu terminée", "Game session ended");
+                        let body = format!("{name} ({dur})");
+                        self.toast(event_loop, toast::Toast::new("game-session", "info", title, Some(body)));
+                    }
+                }
+                if !on {
+                    if let Some(ver) = self.pending_update_toast.take() {
+                        self.show_update_toast(event_loop, &ver);
+                    }
                 }
             }
             watch::Event::Video(i, on) => {
@@ -3109,7 +3203,7 @@ impl App {
         let docks = self.bars.iter().map(|b| watch::Dock { monitor: b.monitor_rect, window: b.window_rect, rects: Vec::new(), scale: b.scale, hold: false, revealed: false, hwnd: b.hwnd.0 as isize, edge: Some(DockEdge::parse(&b.dock.settings.position)), full: b.full, auto_hidden: b.auto_hidden || b.dock.slid_away() }).collect();
         let s = &self.settings;
         let keep_others = s.keep_other_screens && s.dock_all_monitors;
-        let rules = watch::Rules { auto_hide: s.auto_hide_dock, hide_on_fullscreen: s.hide_on_fullscreen, hide_on_maximized: s.hide_on_maximized, game_mode: s.game_mode, edge: DockEdge::parse(&s.position), desktop_only: s.desktop_only, keep_others, adaptive_keep_stretched: s.adaptive_keep_stretched, adaptive_split_stretch: s.adaptive_split_stretch };
+        let rules = watch::Rules { auto_hide: s.auto_hide_dock, hide_on_fullscreen: s.hide_on_fullscreen, hide_on_maximized: s.hide_on_maximized, game_mode: s.game_mode, game_leave_grace: Duration::from_millis(s.game_leave_grace_ms.clamp(0.0, 5000.0) as u64), edge: DockEdge::parse(&s.position), desktop_only: s.desktop_only, keep_others, adaptive_keep_stretched: s.adaptive_keep_stretched, adaptive_split_stretch: s.adaptive_split_stretch };
         self.watch.set_docks(docks, rules);
     }
 
@@ -4014,6 +4108,10 @@ impl App {
     /// already): every dock, panel and service follows at once, nothing restarts.
     fn apply_settings(&mut self, event_loop: &ActiveEventLoop, mut new: Settings, mut save: bool) {
         apps_enum::set_separate_browser_profiles(new.separate_browser_profiles);
+        lucent_core::win32::dock::set_game_lists(&new.game_include_exes, &new.game_exclude_exes);
+        if self.gaming.is_some() {
+            api_poller::set_paused(new.game_pause_polling);
+        }
         if autostart::selected(&new) != autostart::selected(&self.settings) {
             // Serialize user changes with the initial path refresh, including a possible fallback.
             self.finish_login_sync(event_loop);
@@ -4209,7 +4307,7 @@ impl App {
                 }
             }
             // With a bar per screen, a screen's own edge may have moved: the watcher always hears it.
-            if style_changed || new.bars_per_screen || (new.auto_hide_dock, new.hide_on_fullscreen, new.hide_on_maximized, new.game_mode, new.keep_other_screens, new.desktop_only, &new.position, new.adaptive_keep_stretched, new.adaptive_split_stretch) != (old.auto_hide_dock, old.hide_on_fullscreen, old.hide_on_maximized, old.game_mode, old.keep_other_screens, old.desktop_only, &old.position, old.adaptive_keep_stretched, old.adaptive_split_stretch) {
+            if style_changed || new.bars_per_screen || (new.auto_hide_dock, new.hide_on_fullscreen, new.hide_on_maximized, new.game_mode, new.game_leave_grace_ms.to_bits(), new.keep_other_screens, new.desktop_only, &new.position, new.adaptive_keep_stretched, new.adaptive_split_stretch) != (old.auto_hide_dock, old.hide_on_fullscreen, old.hide_on_maximized, old.game_mode, old.game_leave_grace_ms.to_bits(), old.keep_other_screens, old.desktop_only, &old.position, old.adaptive_keep_stretched, old.adaptive_split_stretch) {
                 // A dock slid away while auto-hide goes off comes back now (desktop-only: the watcher decides).
                 if !new.auto_hide_dock && !new.desktop_only {
                     for bar in self.bars.iter_mut().filter(|b| b.auto_hidden) {
@@ -5214,6 +5312,9 @@ impl ApplicationHandler<UserEvent> for App {
                 self.save_floaters();
             }
             UserEvent::Ambient(key, cover) => {
+                if self.gaming.is_some() && self.settings.game_freeze_animations {
+                    return;
+                }
                 if key == self.ambient_key && self.ambiance.retarget(cover, Instant::now(), motion::reduced()) {
                     self.apply_ambient();
                 }
@@ -5235,15 +5336,11 @@ impl ApplicationHandler<UserEvent> for App {
                         if last.as_str() != ver {
                             *last = ver.to_string();
                             drop(last);
-                            let title = i18n::tr(self.lang, i18n::Text::UpdateAvailable).replace("{version}", ver);
-                            let t = toast::Toast {
-                                action_label: Some(i18n::bi(self.lang, "Mettre à jour", "Update now").into()),
-                                action: Some(toast::ToastAction::Window { label: "update-now".into() }),
-                                secondary_label: Some(i18n::ui(self.lang, "settings.title").into()),
-                                secondary_action: Some(toast::ToastAction::Window { label: "settings".into() }),
-                                ..toast::Toast::new(&format!("update-{ver}"), "success", &title, Some(i18n::bi(self.lang, "Nouvelle version disponible sur votre fork.", "A new release is ready to install.").to_string()))
-                            };
-                            self.toast(event_loop, t.lasting(15_000));
+                            if self.gaming.is_some() && self.settings.game_suppress_updates {
+                                self.pending_update_toast = Some(ver.to_string());
+                            } else {
+                                self.show_update_toast(event_loop, ver);
+                            }
                         }
                     }
                 }
@@ -6094,6 +6191,7 @@ fn main() {
     };
     lucent_core::win32::desktop_icons::set_double_click_enabled(settings.desktop_double_click_icons);
     apps_enum::set_separate_browser_profiles(settings.separate_browser_profiles);
+    lucent_core::win32::dock::set_game_lists(&settings.game_include_exes, &settings.game_exclude_exes);
     if let Some(theme) = &options.theme {
         settings.theme = theme.clone();
     }
@@ -6224,6 +6322,11 @@ fn main() {
         started: HashSet::new(),
         demand: Vec::new(),
         gaming: None,
+        game_dnd_set: false,
+        pending_update_toast: None,
+        game_prev_power_plan: None,
+        game_prev_audio_device: None,
+        game_started_at: None,
         notch_over: false,
         video_screens: Vec::new(),
         boosted: Default::default(),
