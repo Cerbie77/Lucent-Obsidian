@@ -223,6 +223,10 @@ pub enum Act {
     StartupMode,
     /// Lucent's own settings (the Step 4 hook; main.rs runs it).
     LucentSettings,
+    /// Pop out the full System Monitor as an always-on-top movable floating window.
+    PopOutMonitor,
+    /// Close the floating System Monitor window.
+    CloseFloatingMonitor,
     /// A card on the toast overlay (main.rs shows it).
     Toast(crate::toast::Toast),
     /// Settings: store (or with "" remove) a DPAPI secret, answered as `secrets` (the stored names).
@@ -1181,7 +1185,7 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             slow("mode", move || crate::modes::run_startup(&host))
         }
         Act::Profile(_) => {}
-        Act::Pin(..) | Act::PinStart(..) | Act::UnpinStart(_) | Act::StartPinColor(..) | Act::LucentSettings | Act::Toast(_) => {}
+        Act::Pin(..) | Act::PinStart(..) | Act::UnpinStart(_) | Act::StartPinColor(..) | Act::LucentSettings | Act::PopOutMonitor | Act::CloseFloatingMonitor | Act::Toast(_) => {}
         Act::Secret(name, v) => {
             report("secret", secrets::set(host.db(), name, &v));
             emit("secrets", value(&secrets::names(host.db())));

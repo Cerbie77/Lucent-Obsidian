@@ -254,9 +254,23 @@ fn monitor(ui: &mut Ui, r: [f32; 4], clear: &mut ClearRam) -> f32 {
     };
     let details = cx.data.get("details");
     let mut y = r[1];
-    ui.label(cx.t("monitor.title"), 13.0, 600, r[0], r[2] * 0.6, y + 8.0, Align::Start, text_c);
-    let lw = r[2] * 0.4;
-    ui.label(cx.t("monitor.lastMinute"), 11.0, 400, ui.at(r, r[2] - lw, lw), lw, y + 8.0, Align::End, faint);
+    let floating = cx.instance == crate::pinned::SYS_MON_FLOAT;
+    let btn_w = 20.0;
+    let btn_x = ui.at(r, r[2] - btn_w, btn_w);
+    let btn_r = [btn_x, y - 2.0, btn_w, btn_w];
+    let title_w = (r[2] * 0.56).max(60.0);
+    ui.label(cx.t("monitor.title"), 13.0, 600, r[0], title_w, y + 8.0, Align::Start, text_c);
+    let lw = (r[2] - title_w - btn_w - 8.0).max(0.0);
+    ui.label(cx.t("monitor.lastMinute"), 11.0, 400, ui.at(r, r[2] - btn_w - 4.0 - lw, lw), lw, y + 8.0, Align::End, faint);
+    let icon = if floating { glyph::CLOSE } else { glyph::OPEN };
+    if ui.icon_button(btn_r, icon, 11.0, muted, None) {
+        if floating {
+            ui.act(Act::CloseFloatingMonitor);
+        } else {
+            ui.act(Act::PopOutMonitor);
+            ui.close_flyout = true;
+        }
+    }
     y += 24.0;
     let gap = 6.0;
     let col = (r[2] - gap) / 2.0;

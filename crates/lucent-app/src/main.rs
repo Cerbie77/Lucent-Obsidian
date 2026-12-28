@@ -1793,8 +1793,8 @@ impl App {
 
     /// Start what the visible widgets read and stop polling what they no longer read (a hidden dock reads nothing).
     fn sync_demand(&mut self) {
-        // The desktop widgets menu shows which cards are on the desktop.
-        let desk: Vec<&str> = self.pinned.iter().filter(|p| p.desk).map(|p| p.item.widget.as_str()).collect();
+        // The desktop widgets menu shows which cards are on the desktop (excluding built-in floating popouts).
+        let desk: Vec<&str> = self.pinned.iter().filter(|p| p.desk && !pinned::built_in(&p.item.instance)).map(|p| p.item.widget.as_str()).collect();
         let desk = serde_json::json!(desk);
         for bar in &mut self.bars {
             if *bar.dock.widgets.data.get("desk:list") != desk {
@@ -3606,12 +3606,21 @@ impl App {
         let p = &mut self.pinned[k];
         // The notch's Settings button.
         let mut settings = false;
+        let mut close_mon = false;
         for a in frame.acts {
             if matches!(a, Act::LucentSettings) {
                 settings = true;
+            } else if matches!(a, Act::CloseFloatingMonitor) {
+                close_mon = true;
             } else {
                 self.runner.send(a);
             }
+        }
+        if close_mon {
+            self.pinned.retain(|p| p.item.instance != pinned::SYS_MON_FLOAT);
+            self.save_pinned();
+            self.sync_demand();
+            return;
         }
         for key in frame.icons {
             match self.icon_cache.get(&key) {
@@ -5567,6 +5576,33 @@ impl ApplicationHandler<UserEvent> for App {
                         Act::PinStart(target, name) => Command::PinStart { icon_key: target.clone(), target, name },
                         Act::UnpinStart(target) => Command::UnpinStart(target),
                         Act::LucentSettings => Command::Settings,
+                        Act::PopOutMonitor => {
+                            if let Some(p) = self.pinned.iter_mut().find(|p| p.item.instance == pinned::SYS_MON_FLOAT) {
+                                p.panel.show();
+                            } else {
+                                let bar = &self.bars[i];
+                                let y = if bar.dock.settings.top() {
+                                    bar.window_rect.bottom + (12.0 * bar.scale) as i32
+                                } else {
+                                    (bar.window_rect.top - (380.0 * bar.scale) as i32).max(24)
+                                };
+                                let pos = (
+                                    bar.window_rect.left + ((bar.window_rect.right - bar.window_rect.left) / 2) - (214.0 * bar.scale) as i32,
+                                    y,
+                                );
+                                let item = widgets::Item { instance: pinned::SYS_MON_FLOAT.into(), widget: "cpu".into(), span: widgets::Span::Two };
+                                self.open_pinned(event_loop, &pinned::Saved { item, pos, notch: false, desk: true, pages: Vec::new(), locked: false });
+                                self.save_pinned();
+                                self.sync_demand();
+                            }
+                            continue;
+                        }
+                        Act::CloseFloatingMonitor => {
+                            self.pinned.retain(|p| p.item.instance != pinned::SYS_MON_FLOAT);
+                            self.save_pinned();
+                            self.sync_demand();
+                            continue;
+                        }
                         Act::Profile(op) => {
                             self.profile(op, event_loop);
                             continue;

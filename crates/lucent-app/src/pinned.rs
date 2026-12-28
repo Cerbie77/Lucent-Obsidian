@@ -52,7 +52,7 @@ pub struct Saved {
 }
 
 /// The widgets the desktop menu offers, in its order.
-pub const DESK: &[&str] = &["weather", "calendar", "clock", "media", "media-frame", "prayer", "todos", "notes", "ai-chat"];
+pub const DESK: &[&str] = &["weather", "calendar", "clock", "media", "media-frame", "prayer", "todos", "notes", "ai-chat", "cpu"];
 /// Inner margin of a desktop card around the flyout view, CSS px.
 const DESK_PAD: f32 = 14.0;
 /// The photo card (the Image widget's picture), CSS px.
@@ -96,8 +96,11 @@ pub const NOTCH_MEDIA: &str = "notch-media";
 pub const NOTCH_NOTES: &str = "notch-notifications";
 
 /// A page the notch brings itself, never sent to the dock.
+/// Built-in instance id for the popped-out, always-on-top floating System Monitor window.
+pub const SYS_MON_FLOAT: &str = "sysmon-float";
+
 pub fn built_in(instance: &str) -> bool {
-    instance == NOTCH_MEDIA || instance == NOTCH_NOTES
+    instance == NOTCH_MEDIA || instance == NOTCH_NOTES || instance == SYS_MON_FLOAT
 }
 
 /// The notification hub page.
@@ -441,8 +444,9 @@ impl Pinned {
         };
         let mut panel = Panel::new(event_loop, gpus, saved.pos, c, (c.1 * 0.36).round(), lang, "LucentObsidianPinned", exclude)?;
         panel.instance = saved.item.instance.clone();
-        // The music widget pulled off the bar stays over every other app.
-        crate::overlay::keep_on_top(panel.hwnd, !saved.desk && (saved.item.widget == "media" || saved.notch));
+        // The music widget pulled off the bar (and the popped-out System Monitor) stay over every other app.
+        let float_mon = saved.item.instance == SYS_MON_FLOAT;
+        crate::overlay::keep_on_top(panel.hwnd, (!saved.desk && (saved.item.widget == "media" || saved.notch)) || float_mon);
         crate::overlay::mark_notch(panel.hwnd, !saved.desk && saved.notch);
         if saved.desk {
             panel.radius = 22.0;
@@ -457,7 +461,8 @@ impl Pinned {
             p.set_notch(true, size);
         }
         // The desktop widgets menu, dragged out of the bar, lives on the desktop with its cards.
-        let on_desk = p.desk || p.item.widget == "desk-widgets";
+        // The popped-out System Monitor keeps `desk` layout (full flyout) while staying always on top.
+        let on_desk = (p.desk && p.item.instance != SYS_MON_FLOAT) || p.item.widget == "desk-widgets";
         if on_desk {
             // Before show: winit rewrites the styles from its own flags (no WS_VISIBLE, it never showed the window), and
             // AlwaysOnTop, how a panel is made, would come back with any later rewrite.
