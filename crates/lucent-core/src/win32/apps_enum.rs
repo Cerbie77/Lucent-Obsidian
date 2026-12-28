@@ -1656,7 +1656,8 @@ pub enum Snap {
 
 /// Tiles, centers, or moves an open app window across monitors.
 pub fn snap_window(hwnd: i64, mode: Snap) -> Result<(), String> {
-    use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
+    use windows::Win32::Foundation::{LPARAM, RECT};
+    use windows::core::BOOL;
     use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow};
     if !listed(hwnd) {
