@@ -1279,7 +1279,7 @@ fn build() -> Table {
             min: 60.0,
             max: 140.0,
             step: 5.0,
-            fmt: |v| format!("{} %", v.round() as i32),
+            fmt: |lang, v| format::percent(lang, v),
         },
     );
     b.row(K("settings.allMonitors"), Some("settings.allMonitorsHint"), toggle!(dock_all_monitors));
