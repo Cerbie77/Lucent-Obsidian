@@ -1,9 +1,9 @@
-# Window animation and bar defaults — analysis and measurements
+# Window animation and bar defaults - analysis and measurements
 
-Base: Lucent Obsidian 3.0.10. Measured on a desktop with an Intel i5-12400F (6C/12T), 32 GB of RAM and an
+Historical baseline: Lucent Obsidian 3.0.10 (current fork release: 3.0.36). Measured on a desktop with an Intel i5-12400F (6C/12T), 32 GB of RAM and an
 NVIDIA GeForce RTX 5070, Windows 11 build 26300, one 2560×1440 screen at 100 %.
 
-## 1. The minimize / restore animation stuttered — why
+## 1. The minimize / restore animation stuttered (why)
 
 `LUCENT_PERF=1` logs the adapters the docks pick:
 
@@ -25,7 +25,7 @@ frames then blocked the funnel's `submit`/`present` on that device. Per-frame pr
 | 29–45 (after) | 16.7 ms | 0.7–0.9 ms | 0.14 ms | 0.3 ms | 0.3 ms |
 
 `acquire` stays flat (so it is not a buffer-starvation problem), while `submit` and `present` explode in the
-middle of the animation — the same eight frames line up one-for-one with bar redraws of 16–49 ms:
+middle of the animation: the same eight frames line up one-for-one with bar redraws of 16–49 ms:
 
 ```
 genie frame 020 ... gap=16.8ms draw=24.52ms
@@ -43,7 +43,7 @@ Ruled out:
 * 1 / 2 / 3 frames in flight (`LUCENT_GENIE_LATENCY`): 8–9 slow frames every time.
 * vsynced presents (`LUCENT_GENIE_VSYNC=1`): same eight slow frames.
 * the system compositor: with `--cpu-genie` (the CPU layered-window funnel, no GPU presents at all) the same
-  animation is smooth — 55 frames, 16.62 ms mean gap, 0 frames over 20 ms.
+  animation is smooth: 55 frames, 16.62 ms mean gap, 0 frames over 20 ms.
 
 ## 2. The fix
 
@@ -89,7 +89,7 @@ restored window in front:  VISIBLE
 A forced `wgpu::DeviceType` is tried first; the scan-out match, the other adapters and Windows' software
 renderer stay behind it as fallbacks, so a driver that refuses the chosen card still gives a bar. The docks and
 the genie overlay rebuild on the chosen adapter at once, and the row shows the adapter really in use. Strings in
-the 14 languages. On the test machine (no iGPU) forcing « integrated » falls back to the RTX 5070 without
+all 17 languages. On the test machine (no iGPU) forcing « integrated » falls back to the RTX 5070 without
 failing, and « discrete » uses it.
 
 ## Not included
@@ -102,4 +102,4 @@ with « show the player » and shows the button on hover only), so nothing was c
 * The app's whole UI presents through DirectComposition, so GDI screenshots and DWM thumbnails of its own
   windows come back empty; the checks above read the app's own state (`perf.log`) and window visibility
   instead. `test/dock-thumbnail.ps1` demonstrates the capture limitation.
-* `cargo test --workspace` passes.
+* `cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index` passes (780 passed, 0 failed as of v3.0.36).

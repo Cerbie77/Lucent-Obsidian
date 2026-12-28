@@ -1,4 +1,4 @@
-# test/ — generated checks for this patch
+# test/ - generated checks for this patch
 
 Everything created for the Lucent Obsidian work of 2026-12-12 (performance + the six requested
 changes) lives here, next to the app's own unit tests (those stay inside the modules they test,
@@ -9,7 +9,7 @@ per the project's convention).
 | `genie-perf.ps1` | Measures the minimize / restore ("genie") animation: restarts the release build (found in `target\release`, else the `.cargo/config.toml` `target-dir`; `-Exe` overrides) with `LUCENT_PERF=1`, opens Paint, clicks its title-bar minimize button (the app's low-level mouse hook turns it into the genie), then summarises the frame gaps and the GPU calls of one run. `-Mode measure` runs it, `-Mode summary` only re-reads the log. `-Latency`/`-Vsync`/`-AppArgs` pass the A/B knobs (`LUCENT_GENIE_LATENCY`, `LUCENT_GENIE_VSYNC`, `--cpu-genie`). |
 | `dock-behavior.ps1` | Checks the dock rule of item 3: with a normal window in front the bar stays, with a maximized one it leaves, back again when restored. Expected: `VISIBLE, VISIBLE, HIDDEN, VISIBLE`. |
 | `dock-state.ps1` | Lists the app's top-level windows (class, rect, visibility) and prints which one is the dock. |
-| `dock-thumbnail.ps1` | Shows a window through a DWM thumbnail (the dock presents with DirectComposition, which GDI screen captures miss — this tool exists to prove that, screenshots of the app's own UI are not reliable). |
+| `dock-thumbnail.ps1` | Shows a window through a DWM thumbnail (the dock presents with DirectComposition, which GDI screen captures miss; this tool exists to prove that, screenshots of the app's own UI are not reliable). |
 | `PERFORMANCE.md` | The measurements, the diagnosis and the fix. |
 | `*.png` | Captures taken while checking the items (not kept in the repository: run a script to take one). |
 
