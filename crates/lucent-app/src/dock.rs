@@ -708,10 +708,8 @@ fn sized_for(settings: &Settings) -> theme::Size {
     size.pad_x = (size.pad_x * wk).max(2.0);
     size.gap = (size.gap * wk).max(1.0);
     size.width_scale = wk;
-    let ik = (settings.icon_scale as f32 / 100.0).clamp(0.7, 1.3);
-    // Keep 1 px of air plus the 3 px running dot inside the bar at any height.
-    let max_icon = ((size.height - 8.0).max(14.0)) / 1.15;
-    size.icon = (size.icon * ik).min(max_icon).max(14.0);
+    // Scale app icons only so System Tray icons keep their own independent size (`size.icon`).
+    size.app_icon_scale = (settings.icon_scale as f32 / 100.0).clamp(0.7, 1.3);
     size
 }
 
