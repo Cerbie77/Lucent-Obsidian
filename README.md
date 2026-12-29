@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.46`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
+- **This fork (`v3.0.47`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -25,11 +25,13 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## All Improvements & Fixes in This Fork (`v3.0.46`)
+## All Improvements & Fixes in This Fork (`v3.0.47`)
 
 Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
 ### New Features
+- **Hide Apps & Overflow Tray Icons** *(upstream #330, #265)*: hide unwanted apps from Start/Search and clutter from the Hidden Icons overflow popup (`^`), and unhide them anytime under **Settings > Dock & Taskbar > Hidden Apps & Tray Icons**.
+- **Custom Bar Text Color** *(upstream #48)*: optional hex override (**Custom Bar Text Color (Hex)** under **Liquid Glass > Look & Glass**) to customize dock text color cleanly on any theme.
 - **Built-In AI Theme Wallpapers**: ships 6 theme-matched 16:9 wallpapers (**Liquid Glass**, **Obsidian**, **Cobalt**, **Purple**, **Teal**, and **Frost**, `0.39 MB` total) installed to `$INSTDIR\wallpapers\` and ready to pick in **Settings > Wallpaper > Built-In AI Theme Wallpapers**.
 - **In-App AI Wallpaper Generator**: generate theme-matched wallpapers directly inside **Settings > Wallpaper** using **Gemini Imagen** (reuses your existing Gemini key), **OpenAI**, **Local Stable Diffusion WebUI / Forge**, or any **Custom** OpenAI-compatible endpoint. Prompts automatically harmonize with your active theme's colors and light/dark mood, support 5 style presets plus optional scene detail, save into `Pictures\Lucent Wallpapers\`, and optionally apply immediately to the chosen monitor.
 - **Solid Bar Under Maximized Windows** *(upstream #241)*: optional toggle turns live glass solid when a maximized window shares the screen and skips redundant backdrop redraws while solid.

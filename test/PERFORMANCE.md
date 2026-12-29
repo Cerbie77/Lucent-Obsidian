@@ -1,6 +1,6 @@
 # Window animation and bar defaults - analysis and measurements
 
-Historical baseline: Lucent Obsidian 3.0.10 (current fork release: 3.0.46). Measured on a desktop with an Intel i5-12400F (6C/12T), 32 GB of RAM and an
+Historical baseline: Lucent Obsidian 3.0.10 (current fork release: 3.0.47). Measured on a desktop with an Intel i5-12400F (6C/12T), 32 GB of RAM and an
 NVIDIA GeForce RTX 5070, Windows 11 build 26300, one 2560×1440 screen at 100 %.
 
 ## 1. The minimize / restore animation stuttered (why)
@@ -102,4 +102,4 @@ with « show the player » and shows the button on hover only), so nothing was c
 * The app's whole UI presents through DirectComposition, so GDI screenshots and DWM thumbnails of its own
   windows come back empty; the checks above read the app's own state (`perf.log`) and window visibility
   instead. `test/dock-thumbnail.ps1` demonstrates the capture limitation.
-* `cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index` passes (806 passed, 0 failed as of v3.0.46).
+* `cargo test --workspace --exclude glyphon -- --skip control_panel_is_in_the_index` passes (807 passed, 0 failed as of v3.0.47).
