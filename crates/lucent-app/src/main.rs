@@ -1097,6 +1097,10 @@ impl Bar {
             (self.origin, self.frame_size, self.lum_target, self.rel_lum_target) = (Some(origin), size, lum, rel_lum);
             self.card_lum = card_lum.unwrap_or(self.card_lum);
             self.new_backdrop = true;
+            // A solid bar shows none of it: kept for when it turns back to glass, nothing is drawn.
+            if self.dock.solid == 1.0 && self.card_area.is_none() {
+                return;
+            }
             // The sound wave redraws within a 60th of a second anyway: that draw shows it, one more would not be seen.
             if self.wake_at.is_none_or(|w| w > Instant::now() + Duration::from_millis(17)) {
                 self.redraw();
@@ -1119,6 +1123,9 @@ impl Bar {
             frost.pure = 1.0;
             body = [t.surface[0], t.surface[1], t.surface[2]];
             body_end = t.surface_end.map(|c| [c[0], c[1], c[2]]);
+        } else if d.solid > 0.0 {
+            frost.pure = d.solid;
+            body = [t.surface[0], t.surface[1], t.surface[2]];
         }
         // The cover backdrop (« Ambiance Musique » on a solid theme): the glass refracts the cover itself (`upload_flat`),
         // bulge included, with no white veil / rim lifting it (Frost White's glass did).
@@ -4434,6 +4441,9 @@ impl App {
         if new.search_hotkey != old.search_hotkey {
             lucent_core::win32::sentinel::set_search_hotkey(new.search_hotkey);
         }
+        if new.bar_hotkey != old.bar_hotkey {
+            lucent_core::win32::sentinel::set_bar_hotkey(&new.bar_hotkey);
+        }
         if new.dictation != old.dictation {
             lucent_core::win32::sentinel::set_dictation_hotkey(new.dictation.enabled.then_some(&new.dictation.hotkey));
             if !new.dictation.enabled {
@@ -5102,6 +5112,11 @@ impl ApplicationHandler<UserEvent> for App {
                 self.watch.poke();
             }
             UserEvent::Shell(shell::Event::SearchHotkey) => self.on_search_hotkey(),
+            UserEvent::Shell(shell::Event::BarHotkey) => {
+                let mut s = self.settings.clone();
+                s.toggle_bar();
+                self.apply_settings(event_loop, s, true);
+            }
             UserEvent::Shell(shell::Event::DictationHotkey) => lucent_core::dictation::press(self.host.clone(), self.rt.clone(), overlay::can_show),
             UserEvent::Shell(shell::Event::DevicesChanged) => self.poller.refresh_if_wanted(widgets::Need::Usb),
             UserEvent::Shell(shell::Event::BrightnessChanged) => self.poller.refresh_if_wanted(widgets::Need::Brightness),
@@ -6389,6 +6404,7 @@ fn main() {
     let proxy = event_loop.create_proxy();
     lucent_core::win32::os::set_eco_setting(settings.eco_mode);
     lucent_core::win32::sentinel::set_search_hotkey(settings.search_hotkey);
+    lucent_core::win32::sentinel::set_bar_hotkey(&settings.bar_hotkey);
     lucent_core::win32::sentinel::set_dictation_hotkey(settings.dictation.enabled.then_some(&settings.dictation.hotkey));
     shell::start_sentinel(proxy.clone());
     let watch = watch::start(proxy.clone());

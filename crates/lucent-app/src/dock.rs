@@ -570,6 +570,8 @@ pub struct Dock {
     /// Eased width of the auto-balanced Search widget (0 = inactive / uninitialized).
     search_w: f32,
     pub wide: bool,
+    /// Eased 0..1: the glass turned solid under a maximized window (`solid_target`).
+    pub solid: f32,
     grab: Option<Grab>,
     resize: Option<Resize>,
     pull: Option<Pull>,
@@ -793,6 +795,7 @@ impl Dock {
             max_room: f32::MAX,
             full: 0.0,
             wide: false,
+            solid: 0.0,
             grab: None,
             resize: None,
             pull: None,
@@ -921,6 +924,13 @@ impl Dock {
             .collect();
         let popups: Vec<[f32; 4]> = self.menu.as_ref().map(|m| m.rect).into_iter().chain(self.widgets.flyout_rect()).chain(self.preview.as_ref().map(|pv| pv.rect)).collect();
         Some(Fold::new(self.top(), pill, &slots, &popups, self.screen, self.window.1, self.size.padding + 2.0, self.size.gap.max(4.0)))
+    }
+
+    /// 1 while the live glass should be solid: `solid_maximized` is on and a maximized window shares the screen.
+    pub fn solid_target(&self) -> f32 {
+        let s = &self.settings;
+        let glass = self.theme.body == Body::Live && self.theme.id != "transparent" && !s.clear_mode;
+        if s.solid_maximized && glass && self.wide { 1.0 } else { 0.0 }
     }
 
     /// 1 while the bar should span its whole edge (Â« Pleine largeur Â», or adaptive with a maximized app in front).
@@ -2219,8 +2229,11 @@ impl Dock {
         let full = self.full_target();
         if first {
             self.full = full;
+            self.solid = self.solid_target();
         }
         moving |= approach(&mut self.full, full, 1.0 - (-dt * 18.0).exp(), 0.002);
+        let solid = self.solid_target();
+        moving |= approach(&mut self.solid, solid, 1.0 - (-dt * 14.0).exp(), 0.004);
         if let Some(d) = &mut self.melt {
             if let Some(x) = d.key.and_then(|k| self.pos.get(&Key::Widget(k))) {
                 d.x = *x;
@@ -3184,6 +3197,7 @@ impl Dock {
             }
             self.sfx_key = key;
         }
+        self.pull_tray(p);
         if self.move_tray(p) { return; }
         let p = self.cursor;
         if let Some((k, off)) = self.sbar {

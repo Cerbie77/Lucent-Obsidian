@@ -1367,6 +1367,11 @@ fn build() -> Table {
     );
     b.row(K("settings.adaptiveKeepStretched"), Some("settings.adaptiveKeepStretchedHint"), toggle!(adaptive_keep_stretched)).show = |s| s.adaptive_bar;
     b.row(K("settings.adaptiveSplitStretch"), Some("settings.adaptiveSplitStretchHint"), toggle!(adaptive_split_stretch)).show = |s| s.adaptive_bar;
+    b.row(
+        Label::Bi("Barre opaque sous les fenêtres maximisées", "Solid Bar Under Maximized Windows"),
+        None,
+        toggle!(solid_maximized),
+    ).show = |s| !s.clear_mode && theme::theme(&s.theme, &s.accent).body == theme::Body::Live && s.theme != "transparent";
     b.row(K("settings.dockOffset"), Some("settings.dockOffsetHint"), Ctl::Slider { get: |s| s.dock_offset.min(48.0), set: |s, v| s.dock_offset = v, min: 0.0, max: 48.0, step: 1.0, fmt: px });
     b.row(K("settings.windowGap"), Some("settings.windowGapHint"), Ctl::Slider { get: |s| s.window_gap, set: |s, v| s.window_gap = v, min: 0.0, max: 48.0, step: 1.0, fmt: px }).show =
         |s| s.reserves_space() && s.taskbar_mode != "native";
@@ -1488,6 +1493,16 @@ fn build() -> Table {
     b.row(K("settings.altTabHover"), None, toggle!(alt_tab_hover)).show = |s| s.alt_tab;
     b.row(K("settings.adminKeys"), Some("settings.adminKeysHint"), toggle!(admin_keys)).show = |s| s.alt_tab || s.win_key_menu;
     b.row(K("settings.searchHotkey"), Some("settings.searchHotkeyHint"), toggle!(search_hotkey));
+    b.row(
+        Label::Bi("Raccourci pour masquer/afficher la barre", "Toggle Bar Visibility Hotkey"),
+        None,
+        seg(&["off", "ctrl-alt-h", "ctrl-alt-b", "f9"], |s| s.bar_hotkey.clone(), |s, v| s.bar_hotkey = v.into(), |l, v| match v {
+            "ctrl-alt-h" => "Ctrl + Alt + H".into(),
+            "ctrl-alt-b" => "Ctrl + Alt + B".into(),
+            "f9" => "F9".into(),
+            _ => tr(l, "sysmenu.off").into(),
+        }),
+    );
     b.row(K("settings.winKeyOpensSearch"), Some("settings.winKeyOpensSearchHint"), toggle!(win_key_opens_search));
     b.row(K("settings.restoreNow"), Some("settings.restoreNowHint"), Ctl::Info(|_| "Ctrl + Alt + Shift + R".into(), None));
 
@@ -2981,6 +2996,9 @@ impl State {
         }
         if matches!(row.label, Label::Key("settings.searchHotkey")) && lucent_core::win32::sentinel::search_hotkey_status() == "taken" {
             return Some((tr(lang, "settings.searchHotkeyTaken").to_string(), true));
+        }
+        if matches!(row.label, Label::Bi(_, "Toggle Bar Visibility Hotkey")) && lucent_core::win32::sentinel::bar_hotkey_taken() {
+            return Some((tr(lang, "dictation.hotkeyTaken").to_string(), true));
         }
         if matches!(row.label, Label::Key("dictation.hotkey")) && lucent_core::win32::sentinel::dictation_hotkey_taken() {
             return Some((tr(lang, "dictation.hotkeyTaken").to_string(), true));

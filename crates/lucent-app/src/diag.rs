@@ -66,6 +66,7 @@ pub fn screen_lines(monitors: &[Value]) -> Vec<String> {
 }
 
 /// « 2560×1440 · 100 % (primary) », one per monitor. Pure.
+#[cfg(test)]
 pub fn screens_line(monitors: &[Value]) -> String {
     screen_lines(monitors).join("   ")
 }
