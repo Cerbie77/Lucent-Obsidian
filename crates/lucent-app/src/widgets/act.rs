@@ -56,6 +56,8 @@ pub enum Act {
     Tray(String, tray_icons::Action),
     /// Keep a hidden icon on the bar, or not (`tray_pinned` name).
     TrayPin(String, bool),
+    /// Hide an app (`target_lower`) or tray icon (`"tray:<pin>"`) from launcher, search, and overflow tray.
+    HideApp(String, String),
     /// Not run: the dock opens its glass menu for this hidden icon, at the cursor (id, pin name, pinned, own menu).
     TrayMenu(String, String, bool, bool),
     /// Not run: the dock opens its glass menu with the power choices, at the cursor.
@@ -813,6 +815,10 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 (value(&app_search::complete_path(&q)), Value::Array(Vec::new()))
             } else {
                 let mut hits = app_search::search(&q);
+                let hidden = host.settings().hidden_apps;
+                if !hidden.is_empty() {
+                    hits.retain(|h| !hidden.contains_key(&h.path.to_lowercase()));
+                }
                 let own = games_app(host);
                 if means_games(&q, &own.name) {
                     hits.insert(0, own);
@@ -820,7 +826,7 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 let mut files = lucent_core::win32::file_search::search(&q, 5);
                 // « ouvre spotify stp »: what the sentence is about, after what matches it whole.
                 if let Some((what, _)) = super::say::subject(&q) {
-                    hits.extend(app_search::search(&what));
+                    hits.extend(app_search::search(&what).into_iter().filter(|h| hidden.is_empty() || !hidden.contains_key(&h.path.to_lowercase())));
                     files.extend(lucent_core::win32::file_search::search(&what, 5));
                     let mut seen = std::collections::HashSet::new();
                     hits.retain(|h| seen.insert(h.path.clone()));
@@ -1149,6 +1155,9 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             if on {
                 s.tray_pinned.push(name);
             }
+        }),
+        Act::HideApp(key, name) => edit_settings(host, |s| {
+            s.hidden_apps.insert(key, name);
         }),
         Act::NoteDismiss(id) => {
             report("notification", notifications::dismiss(id));

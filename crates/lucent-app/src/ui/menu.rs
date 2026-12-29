@@ -24,6 +24,8 @@ pub enum Action {
     EndTask,
     Pin,
     Unpin,
+    /// Hide a tray icon from the Hidden Icons overflow popup (`#265`).
+    Hide,
     /// The widget picker.
     AddWidgets,
     Settings,

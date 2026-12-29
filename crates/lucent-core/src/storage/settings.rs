@@ -513,6 +513,10 @@ pub struct Settings {
     pub profile_rules: Vec<crate::profiles::ProfileRule>,
     /// « Changer l'icône… »: dock apps drawn with the user's own picture (app id -> `widget_media` file name).
     pub app_icons: std::collections::BTreeMap<String, String>,
+    /// Apps or tray icons hidden from the launcher, search, and overflow tray (`target_lower` or `"tray:<pin>"` -> display name).
+    pub hidden_apps: std::collections::BTreeMap<String, String>,
+    /// Optional hex override (`#rrggbb`) for bar text color (`""` keeps the theme default).
+    pub bar_text_color: String,
     /// « Pack d'icônes »: every app icon redrawn in one style (`ui::iconpack::PACKS`); « original » leaves them alone.
     pub icon_pack: String,
     /// Where a bar's own colour comes from: « off » (picked by hand), « wallpaper », « accent » (Windows), « lights ».
@@ -762,6 +766,8 @@ impl Default for Settings {
             legacy_mode: false,
             legacy_backup: String::new(),
             app_icons: std::collections::BTreeMap::new(),
+            hidden_apps: std::collections::BTreeMap::new(),
+            bar_text_color: String::new(),
             icon_pack: "original".into(),
             bar_follow: "off".into(),
             lights_out: false,

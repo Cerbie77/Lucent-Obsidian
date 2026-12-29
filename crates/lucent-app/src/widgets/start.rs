@@ -822,7 +822,7 @@ impl StartMenu {
                 return 28.0;
             }
             #[derive(PartialEq)]
-            enum A { Start, Dock, Admin, Location, Uninstall }
+            enum A { Start, Dock, Admin, Location, Hide, Uninstall }
             let mut acts: Vec<(A, String)> = vec![(A::Start, i18n::ui(cx.lang, if pinned { "menu.unpinStart" } else { "menu.pinStart" }).to_string())];
             if !games {
                 acts.push((A::Dock, i18n::dock(cx.lang, Dock::Pin).to_string()));
@@ -833,6 +833,9 @@ impl StartMenu {
             // « Ouvrir l'emplacement du fichier »: a shortcut, exe, file or folder on disk (not a Store app id).
             if has_location(&app.target) {
                 acts.push((A::Location, i18n::ui(cx.lang, "apps.openLocation").to_string()));
+            }
+            if !games && !pinned {
+                acts.push((A::Hide, i18n::bi(cx.lang, "Masquer", "Hide").to_string()));
             }
             // « Jeux » is part of Lucent: nothing to uninstall. « Désinstaller », then « Oui, désinstaller X ».
             if !games {
@@ -890,6 +893,13 @@ impl StartMenu {
                     self.pin_bar = None;
                     ui.close_flyout = true;
                 }
+                Some(A::Hide) => {
+                    ui.act(Act::HideApp(app.target.to_lowercase(), app.name.clone()));
+                    if !self.query.is_empty() {
+                        ui.act(Act::Search(self.query.clone()));
+                    }
+                    self.pin_bar = None;
+                }
                 Some(A::Uninstall) if self.uninstall_armed => {
                     ui.act(Act::Uninstall(app.target.clone(), app.name.clone()));
                     self.pin_bar = None;
@@ -900,6 +910,7 @@ impl StartMenu {
                 None => {}
             }
             if self.pin_bar.is_none() {
+                ui.input.release = None;
                 return 28.0;
             }
             let used = ly - cy + 14.0;
@@ -1352,7 +1363,15 @@ impl StartMenu {
 
     fn all_list(&mut self, ui: &mut Ui, r: [f32; 4], y: f32, height: f32) -> f32 {
         let cx = ui.cx;
-        let apps: Vec<App> = cx.data.get("apps:all").as_array().into_iter().flatten().map(hit).collect();
+        let apps: Vec<App> = cx
+            .data
+            .get("apps:all")
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(hit)
+            .filter(|a| cx.settings.hidden_apps.is_empty() || !cx.settings.hidden_apps.contains_key(&a.target.to_lowercase()))
+            .collect();
         if apps.is_empty() {
             ui.label(cx.t("common.loading"), 12.0, 400, r[0], r[2], y + height / 2.0, Align::Center, cx.theme.muted);
             return height;
@@ -1898,7 +1917,18 @@ impl StartMenu {
         let cx = ui.cx;
         self.sub_header(ui, r, y, "sysmenu.openApp");
         let want = fold(self.query.trim());
-        let apps: Vec<App> = cx.data.get("apps:all").as_array().into_iter().flatten().map(hit).filter(|a| fold(&a.name).contains(&want)).collect();
+        let apps: Vec<App> = cx
+            .data
+            .get("apps:all")
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(hit)
+            .filter(|a| {
+                (cx.settings.hidden_apps.is_empty() || !cx.settings.hidden_apps.contains_key(&a.target.to_lowercase()))
+                    && fold(&a.name).contains(&want)
+            })
+            .collect();
         let top = y + 34.0;
         let height = ROWS as f32 * CELL_H;
         if apps.is_empty() {

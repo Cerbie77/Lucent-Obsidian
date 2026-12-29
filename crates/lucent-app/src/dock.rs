@@ -723,7 +723,8 @@ fn sized_for(settings: &Settings) -> theme::Size {
 
 impl Dock {
     pub fn new(settings: Settings, lang: Lang) -> Dock {
-        let theme = theme::theme(&settings.theme, &settings.accent);
+        let mut theme = theme::theme(&settings.theme, &settings.accent);
+        theme::apply_text_override(&mut theme, &settings.bar_text_color);
         let size = sized_for(&settings);
         let side = settings.side();
         let mut dock = Dock {
@@ -946,6 +947,7 @@ impl Dock {
     /// an open menu closes (its labels and size are stale).
     pub fn apply_settings(&mut self, settings: Settings, lang: Lang) {
         self.theme = theme::theme(&settings.theme, &settings.accent);
+        theme::apply_text_override(&mut self.theme, &settings.bar_text_color);
         if settings.size != self.settings.size
             || (settings.dock_width_scale - self.settings.dock_width_scale).abs() > f64::EPSILON
             || (settings.icon_scale - self.settings.icon_scale).abs() > f64::EPSILON
@@ -3924,6 +3926,7 @@ impl Dock {
                 }
                 v.push(e(Action::Open, ui("tray.open"), !has_menu));
                 v.push(e(Action::Settings, ui("tray.settings"), false));
+                v.push(menu::Entry { action: Action::Hide, label: lucent_core::i18n::bi(self.lang, "Masquer l'icône", "Hide Icon").into(), icon: ' ', enabled: true, separator_before: false });
                 v.push(e(Action::Quit, ui("tray.quit"), true));
                 (Target::Tray { id, pin }, v, Vec::new())
             }
@@ -4209,6 +4212,7 @@ impl Dock {
                 Action::AppMenu => Act::Tray(id.clone(), T::Menu),
                 Action::Open => Act::Tray(id.clone(), T::Open),
                 Action::Settings => Act::Tray(id.clone(), T::Settings),
+                Action::Hide => Act::HideApp(format!("tray:{pin}"), pin.clone()),
                 Action::Quit => Act::Tray(id.clone(), T::Quit),
                 _ => return None,
             };

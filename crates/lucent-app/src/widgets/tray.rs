@@ -354,8 +354,13 @@ pub(crate) fn icons(data: &super::data::Data) -> impl Iterator<Item = &Value> {
     data.get("tray").as_array().into_iter().flatten().filter(|i| !flag(i, "isSelf"))
 }
 
+/// Tray icons visible in the Hidden Icons overflow popup (excludes `"tray:<pin>"` entries in `hidden_apps`).
+pub(crate) fn visible_icons<'a>(data: &'a super::data::Data, settings: &'a lucent_core::storage::settings::Settings) -> impl Iterator<Item = &'a Value> {
+    icons(data).filter(|i| settings.hidden_apps.is_empty() || !settings.hidden_apps.contains_key(&format!("tray:{}", pin_name(i))))
+}
+
 /// The pointer is already unfolded into the same virtual space as the card.
-pub(crate) fn hit(widgets: &super::Widgets, size: &Size, pref: &str, rtl: bool, p: (f32, f32)) -> Option<String> {
+pub(crate) fn hit(widgets: &super::Widgets, size: &Size, pref: &str, rtl: bool, hidden: &std::collections::BTreeMap<String, String>, p: (f32, f32)) -> Option<String> {
     let f = widgets.flyout.as_ref()?;
     if f.closing || f.alpha <= 0.5 || widgets.items.get(f.index)?.widget != "hidden-tray" || !super::ui::inside(f.rect, p) {
         return None;
@@ -363,7 +368,9 @@ pub(crate) fn hit(widgets: &super::Widgets, size: &Size, pref: &str, rtl: bool, 
     let m = flyout_metrics(size, pref);
     let mut r = f.rect;
     r[1] += super::FLYOUT_PAD;
-    let list: Vec<&Value> = icons(&widgets.data).collect();
+    let list: Vec<&Value> = icons(&widgets.data)
+        .filter(|i| hidden.is_empty() || !hidden.contains_key(&format!("tray:{}", pin_name(i))))
+        .collect();
     let cols = cols_for(list.len());
     // The card scrolls when its content is taller than it can show: look the icons up at the drawn offset (the same
     // state `flyout` hands `ui.scroll`), and only inside the visible strip.
@@ -442,7 +449,7 @@ impl DockWidget for Tray {
 
     fn flyout_width(&self, cx: &Cx) -> Option<f32> {
         let pref = cx.settings.tray_icon_size.as_str();
-        Some(card_width(&cx.size, pref, icons(cx.data).count(), !drives(cx).is_empty()))
+        Some(card_width(&cx.size, pref, visible_icons(cx.data, cx.settings).count(), !drives(cx).is_empty()))
     }
 
     fn opened(&mut self, _acts: &mut Vec<Act>) {
@@ -454,7 +461,7 @@ impl DockWidget for Tray {
         let cx = ui.cx;
         let (text_c, muted_c, hover_c) = (cx.theme.text, cx.theme.muted, cx.theme.card_hover);
         let tray = cx.data.get("tray");
-        let icons: Vec<&Value> = icons(cx.data).collect();
+        let icons: Vec<&Value> = visible_icons(cx.data, cx.settings).collect();
         let pref = cx.settings.tray_icon_size.as_str();
         let m = flyout_metrics(&cx.size, pref);
         let (pad_px, icon_px, u) = (m.inset, m.icon, m.u);
@@ -997,5 +1004,26 @@ mod tests {
             }
             assert_eq!(thumbs, 1, "wheel {wheel}: the tall card shows its scroll thumb");
         }
+    }
+
+    #[test]
+    fn hidden_tray_icons_stay_out_of_overflow_grid() {
+        let mut data = super::super::data::Data::default();
+        data.apply(
+            "tray",
+            serde_json::json!([
+                { "id": "a", "exe": r"C:\Apps\Watcher.exe", "name": "Watcher" },
+                { "id": "b", "exe": r"C:\Apps\Keep.exe", "name": "Keep" },
+            ]),
+        );
+        let mut s = lucent_core::storage::settings::Settings::default();
+        let shown = |s: &lucent_core::storage::settings::Settings| {
+            visible_icons(&data, s).map(|i| text(i, "id").to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(&s), ["a", "b"]);
+        s.hidden_apps.insert("tray:watcher".into(), "Watcher".into());
+        assert_eq!(shown(&s), ["b"]);
+        s.hidden_apps.clear();
+        assert_eq!(shown(&s), ["a", "b"]);
     }
 }

@@ -374,6 +374,7 @@ enum Custom {
     WallScreens,
     Walls(looks::Walls),
     WallpaperAi,
+    HiddenApps,
 }
 
 #[derive(Clone, Copy)]
@@ -1506,6 +1507,8 @@ fn build() -> Table {
     );
     b.row(K("settings.winKeyOpensSearch"), Some("settings.winKeyOpensSearchHint"), toggle!(win_key_opens_search));
     b.row(K("settings.restoreNow"), Some("settings.restoreNowHint"), Ctl::Info(|_| "Ctrl + Alt + Shift + R".into(), None));
+    b.sec(Label::Bi("Applications et icônes masquées", "Hidden Apps & Tray Icons"), None);
+    b.row(Label::None, None, Ctl::Custom(Custom::HiddenApps));
 
     // ------------------------------------------------ Appearance
     b.tab = Tab::Appearance;
@@ -1577,6 +1580,7 @@ fn build() -> Table {
     );
     b.row(Label::None, None, Ctl::Custom(Custom::BarColor));
     b.row(K("settings.barColorCode"), Some("settings.barColorCodeHint"), Ctl::Text(COLOR_CODE));
+    b.row(Label::Bi("Couleur du texte de la barre (hex)", "Custom Bar Text Color (Hex)"), None, text!("#F5F5F7", bar_text_color));
     b.row(K("settings.barFollow"), Some("settings.barFollowHint"), seg(&looks::FOLLOWS, |s| s.bar_follow.clone(), |s, v| s.bar_follow = v.into(), looks::follow_name));
     b.sec(K("settings.lights"), Some("settings.lightsDesc"));
     b.row(K("settings.lightsOut"), Some("settings.lightsOutHint"), toggle!(lights_out));
@@ -3197,6 +3201,13 @@ impl State {
             Custom::WallScreens => if self.screens > 1 { PILL_H } else { 0.0 },
             Custom::Walls(g) => looks::walls_h(g, self.inner_w, s, c.data),
             Custom::WallpaperAi => PILL_H + 24.0,
+            Custom::HiddenApps => {
+                if s.hidden_apps.is_empty() {
+                    26.0
+                } else {
+                    s.hidden_apps.len() as f32 * 34.0 + PILL_H + 8.0
+                }
+            }
             Custom::AiAccounts => AI_NOTE + lucent_core::providers::chat::CHAT_AIS.len() as f32 * AI_ROW,
             Custom::LocalAi => local_items(c.data.get("local-ai"), &s.local_ai_backend).iter().map(LocalItem::h).sum(),
             Custom::GameAudio => 32.0,
@@ -4109,6 +4120,46 @@ impl State {
                     t.muted
                 };
                 ui.label(hint, 11.5, 400, r[0], r[2], r[1] + PILL_H + 12.0, Align::Start, color);
+            }
+            Custom::HiddenApps => {
+                if s.hidden_apps.is_empty() {
+                    ui.label(
+                        lucent_core::i18n::bi(lang, "Aucune application ou icône masquée.", "No hidden apps or tray icons."),
+                        12.0,
+                        400,
+                        r[0],
+                        r[2],
+                        r[1] + 13.0,
+                        Align::Start,
+                        t.muted,
+                    );
+                } else {
+                    let entries: Vec<(String, String)> = s.hidden_apps.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                    let show_lbl = lucent_core::i18n::bi(lang, "Afficher", "Show");
+                    let sw = pill_w(ui, show_lbl, false);
+                    let mut remove_key: Option<String> = None;
+                    for (idx, (k, name)) in entries.iter().enumerate() {
+                        let ry = r[1] + idx as f32 * 34.0;
+                        let badge = if k.starts_with("tray:") { "Tray" } else { "App" };
+                        let label = format!("{name} ({badge})");
+                        let tw = (r[2] - sw - 12.0).max(0.0);
+                        ui.label(&label, 12.0, 500, ui.at(r, 0.0, tw), tw, ry + 15.0, Align::Start, t.text);
+                        if pills(ui, [ui.at(r, r[2] - sw, sw), ry + 2.0, sw, PILL_H], &[(show_lbl.into(), None, false)], false).is_some() {
+                            remove_key = Some(k.clone());
+                        }
+                    }
+                    if let Some(k) = remove_key {
+                        s.hidden_apps.remove(&k);
+                        p.changed = true;
+                    }
+                    let all_lbl = lucent_core::i18n::bi(lang, "Tout afficher", "Show All");
+                    let aw = pill_w(ui, all_lbl, false);
+                    let ay = r[1] + entries.len() as f32 * 34.0 + 4.0;
+                    if pills(ui, [ui.at(r, 0.0, aw), ay, aw, PILL_H], &[(all_lbl.into(), None, false)], false).is_some() {
+                        s.hidden_apps.clear();
+                        p.changed = true;
+                    }
+                }
             }
             Custom::AiAccounts => self.ai_accounts_block(ui, r, c, p),
             Custom::LocalAi => self.local_block(ui, r, s, c, p),

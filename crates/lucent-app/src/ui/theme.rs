@@ -400,6 +400,14 @@ pub fn tint_palette(tint: &str) -> Option<[[f32; 3]; 3]> {
     }))
 }
 
+/// Apply an optional user hex override (`#rgb` / `#rrggbb`) to a bar theme's text colors.
+pub fn apply_text_override(t: &mut Theme, raw: &str) {
+    let Some(c) = hex(raw.trim()) else { return };
+    t.text = [c[0], c[1], c[2], 1.0];
+    t.muted = [c[0], c[1], c[2], 0.72];
+    t.faint = [c[0], c[1], c[2], 0.45];
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -466,5 +474,16 @@ mod tests {
         // Light themes carry dark ink; dark themes (and glass) carry light ink.
         assert!(!is_dark(&theme("frost", "#0A84FF")) && !is_dark(&theme("old-beige", "#0A84FF")) && !is_dark(&theme("old-rose", "#0A84FF")));
         assert!(is_dark(&theme("obsidian", "#0A84FF")) && is_dark(&theme("black", "#0A84FF")) && is_dark(&glass));
+
+        // Optional custom bar text color override (#48).
+        let mut custom_text = theme("obsidian", "#0A84FF");
+        apply_text_override(&mut custom_text, "#00FFAA");
+        assert!(custom_text.text[1] > 0.99 && custom_text.text[0] < 0.01);
+        assert!((custom_text.muted[3] - 0.72).abs() < 0.001);
+        assert!((custom_text.faint[3] - 0.45).abs() < 0.001);
+        let unchanged = theme("obsidian", "#0A84FF");
+        let mut invalid = unchanged.clone();
+        apply_text_override(&mut invalid, "not-a-color");
+        assert_eq!(invalid.text, unchanged.text);
     }
 }
