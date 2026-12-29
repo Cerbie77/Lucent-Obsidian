@@ -239,7 +239,7 @@ impl Action {
             Action::ShutdownCancel => "x",
             Action::SnapLeft | Action::SnapRight | Action::SnapTop | Action::SnapBottom | Action::SnapMaximize | Action::SnapCenter => "layout-grid",
             Action::SnapNextMonitor => "monitor",
-            Action::PosBottom | Action::PosTop | Action::PosLeft | Action::PosRight | Action::StartSquare | Action::StartCircle | Action::StartOval => return None,
+            Action::Hide | Action::PosBottom | Action::PosTop | Action::PosLeft | Action::PosRight | Action::StartSquare | Action::StartCircle | Action::StartOval => return None,
         })
     }
 }
