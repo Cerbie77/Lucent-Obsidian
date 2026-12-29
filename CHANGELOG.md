@@ -2,7 +2,10 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.44] - 2026-12-29 (`b55180e` .. `v3.0.44`)
+## [3.0.45] - 2026-12-29 (`b55180e` .. `v3.0.45`)
+
+### Fixes
+- **Update Notification Toast & Polling Reliability (`crates/lucent-app/src/main.rs`, `crates/lucent-app/src/update.rs`)**: Flushed deferred `pending_update_toast` / `pending_toasts` inside `about_to_wait()` as soon as `toast_ready()` becomes true (fixes startup update toasts staying stranded before the first layout frame), forced bar redraw and wake on `"update"` events, shortened background update polling from 3 hours to 15 minutes with fast exponential error backoff (`30s`, `60s`, `120s`, `300s`), preserved already-found badges during silent refreshes while still notifying on newer releases, and triggered immediate re-checks on Beta channel toggle (with unit test `next_check_delay_retries_errors_fast_and_polls_regularly`).
 
 ### Features
 - **In-App AI Wallpaper Generator (`crates/lucent-core/src/providers/wallpaper_ai.rs`, `crates/lucent-core/src/storage/settings.rs`, `crates/lucent-core/src/storage/secrets.rs`, `crates/lucent-app/src/widgets/act.rs`, `crates/lucent-app/src/settings.rs`)**: Added theme-aware AI wallpaper generation directly inside **Settings > Wallpaper** supporting **Gemini** (`imagen-3.0-generate-002`, reusing `gemini_api_key`), **OpenAI** (`gpt-image-1` / `dall-e-3`), **Local SD** (Stable Diffusion WebUI / Forge `sdapi/v1/txt2img`), and **Custom** OpenAI-compatible endpoints. Generates prompts from the active theme name, primary/secondary/accent hex colors, light/dark mood, style preset (`Abstract`, `Minimal`, `Landscape`, `Aurora`, `Geometric`), and optional scene detail; saves atomically to `Pictures\Lucent Wallpapers\`; optionally auto-applies to the selected screen; and enforces HTTPS/loopback validation and a 25 MB image safety cap (with 4 unit tests).
