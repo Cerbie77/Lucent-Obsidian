@@ -190,6 +190,11 @@ Section "Install"
     Abort
   ${EndIf}
 
+  ; Built-in AI theme wallpapers (loaded on demand from disk, zero exe bloat).
+  SetOutPath "$INSTDIR\wallpapers"
+  File "${__FILEDIR__}\..\..\crates\lucent-app\assets\wallpapers\*.jpg"
+  SetOutPath "$INSTDIR"
+
   StrCpy $DesktopLnk 0
   !insertmacro RETIRE "Lucent"
   !insertmacro RETIRE "WinGloss"
@@ -286,6 +291,7 @@ Section "Uninstall"
   ${EndIf}
   Delete "$INSTDIR\${BIN}"
   Delete "$INSTDIR\uninstall.exe"
+  RMDir /r "$INSTDIR\wallpapers"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$DESKTOP\${NAME}.lnk"

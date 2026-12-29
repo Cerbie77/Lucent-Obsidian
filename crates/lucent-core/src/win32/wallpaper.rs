@@ -70,6 +70,12 @@ pub fn folder() -> Option<PathBuf> {
     Some(PathBuf::from(taken(p)).join("Lucent Wallpapers"))
 }
 
+/// Built-in AI theme wallpapers installed beside the executable (`<exe dir>\wallpapers`).
+pub fn bundled_folder() -> Option<PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.join("wallpapers");
+    dir.is_dir().then_some(dir)
+}
+
 /// Pictures Windows takes as a wallpaper, in `dir` and its folders, by path.
 // shortcut: the first 60 of a folder, a longer list needs pages in the gallery.
 pub fn pictures(dir: &Path) -> Vec<PathBuf> {

@@ -505,11 +505,12 @@ pub fn uninstall(target: String, name: String) {
 pub fn wallpapers() -> Value {
     use lucent_core::win32::wallpaper;
     let own = wallpaper::folder().map(|d| wallpaper::pictures(&d)).unwrap_or_default();
+    let theme = wallpaper::bundled_folder().map(|d| wallpaper::pictures(&d)).unwrap_or_default();
     let screens = wallpaper::screens().unwrap_or_default();
     let mut windows = wallpaper::pictures(&wallpaper::windows_folder());
     // Windows keeps a 280 px preview of Spotlight among its wallpapers.
     windows.retain(|p| image::image_dimensions(p).is_ok_and(|(w, _)| w >= 1280));
-    serde_json::json!({ "shown": screens.iter().map(|s| &s.picture).collect::<Vec<_>>(), "own": own, "windows": windows })
+    serde_json::json!({ "shown": screens.iter().map(|s| &s.picture).collect::<Vec<_>>(), "theme": theme, "own": own, "windows": windows })
 }
 
 /// `src` on screen number `screen` (the bars' numbers, from 1), or on every screen, each at its own size.

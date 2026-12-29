@@ -220,6 +220,8 @@ pub(super) fn pack_name(lang: Lang, v: &str) -> String {
 /// The groups of Settings › Wallpaper, one section each.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Walls {
+    /// Built-in AI wallpapers matched to Lucent themes.
+    Theme,
     /// Drawn by Lucent: the bar's colours first, then these.
     Drawn,
     Own,
@@ -241,6 +243,7 @@ const DRAWN: [(Motif, &str); 7] = [
 fn wall_sources(group: Walls, s: &Settings, data: &crate::widgets::Data) -> Vec<String> {
     let list = |k: &str| data.get("wallpapers")[k].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(str::to_string).collect();
     match group {
+        Walls::Theme => list("theme"),
         Walls::Own => list("own"),
         Walls::Windows => list("windows"),
         Walls::Drawn => {
@@ -296,7 +299,24 @@ impl State {
         for (i, src) in all.iter().enumerate() {
             let c = [ui.at(r, (i % WALL_COLS) as f32 * (w + GAP), w), top + (i / WALL_COLS) as f32 * (h + GAP), w, h];
             let name = src.rsplit(['\\', '/']).next().unwrap_or(src);
-            let name = if group == Walls::Drawn { format!("{} {}", tr(lang, "settings.tab.wallpaper"), i + 1) } else { name.to_string() };
+            let name = match group {
+                Walls::Drawn => format!("{} {}", tr(lang, "settings.tab.wallpaper"), i + 1),
+                Walls::Theme => name
+                    .trim_end_matches(".jpg")
+                    .trim_end_matches(".png")
+                    .trim_start_matches(|c: char| c.is_ascii_digit() || c == '-')
+                    .split('-')
+                    .map(|w| {
+                        let mut ch = w.chars();
+                        match ch.next() {
+                            Some(f) => f.to_ascii_uppercase().to_string() + ch.as_str(),
+                            None => String::new(),
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                _ => name.to_string(),
+            };
             if ui.clicked_named(c, &name) {
                 p.acts.push(Act::WallpaperSet(src.clone(), screen));
             }

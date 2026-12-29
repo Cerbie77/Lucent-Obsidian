@@ -1723,6 +1723,8 @@ fn build() -> Table {
     b.row(Label::Bi("Détail de scène (optionnel)", "Extra Scene Detail (Optional)"), None, text!("calm misty mountains", wallpaper_ai_prompt));
     b.row(Label::Bi("Appliquer automatiquement", "Apply Automatically"), None, toggle!(wallpaper_ai_apply));
     b.row(Label::None, None, Ctl::Custom(Custom::WallpaperAi));
+    b.sec(Label::Bi("Fonds d'écran IA des thèmes", "Built-In AI Theme Wallpapers"), None);
+    b.row(Label::None, None, Ctl::Custom(Custom::Walls(looks::Walls::Theme)));
     b.sec(K("wallpaper.drawn"), Some("wallpaper.drawnDesc"));
     b.row(Label::None, None, Ctl::Custom(Custom::WallScreens));
     b.row(Label::None, None, Ctl::Custom(Custom::Walls(looks::Walls::Drawn)));
