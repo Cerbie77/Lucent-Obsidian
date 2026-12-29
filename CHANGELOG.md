@@ -1,6 +1,21 @@
 # Changelog
 
-Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
+Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`).
+
+## [3.0.48] - 2026-12-29 (`0c87b80` .. `v3.0.48`)
+
+Ported upstream **Lucent Obsidian v3.0.36** (`bf62133`, PRs #276, #279, #313, #323, #332, #335, and #336) by **Ayoub-Yone** and co-authors (`Jr`, `xiumao0`, `Melvyn John Paleguin`, `TK.Abyss`). Upstream `3.0.35` (`e845d8b`, requires `win32/like.rs`) was skipped because that feature is not in this fork.
+
+### Fixes
+- **Window Restore & Maximized Open Size (`crates/lucent-core/src/win32/apps_enum.rs`, `crates/lucent-core/src/win32/genie.rs`)**: Guarded `restore_window()` with `IsIconic` so maximized windows open directly at full size instead of jumping to a smaller restored size.
+- **Dual-GPU Live Glass Auto-Restart (`crates/lucent-core/src/graphics/dxgi_capture.rs`, `crates/lucent-core/src/graphics/mod.rs`, `crates/lucent-app/src/main.rs`)** *(upstream #336)*: Added capture retry state (`NEXT_START`, `failed()`, `refused()`, `wants_new_start()`) so dual-GPU systems automatically restart live glass capture when initialization fails.
+- **Preview Hover Dismissal & Close Icon (`crates/lucent-app/src/main.rs`, `crates/lucent-app/src/dock.rs`)** *(upstream #332, #335)*: Added `WindowEvent::CursorLeft` dismissal when the pointer leaves the bar, `Shape.card` tracking, `was_typing` Escape guard, and a centered Lucide `"x"` close icon on preview cards.
+- **GitHub Heatmap Fill & ChatGPT Plan Capitalization (`crates/lucent-app/src/widgets/dev.rs`, `crates/lucent-core/src/providers/api_poller.rs`)** *(upstream #276)*: Scaled the GitHub contribution heatmap to fill its tile cleanly and capitalized ChatGPT plan names (with unit test).
+- **Compiler Warning Cleanup (`crates/lucent-app/src/update.rs`)**: Annotated unused `poke()` helper with `#[allow(dead_code)]`.
+
+### Features
+- **Animated Brightness Tile, Wheel Step & Monitor Renaming (`crates/lucent-app/src/widgets/audio.rs`, `crates/lucent-app/src/widgets/act.rs`, `crates/lucent-core/src/win32/brightness.rs`, `crates/lucent-core/src/storage/settings.rs`, `crates/lucent-app/src/settings.rs`, `crates/lucent-core/i18n/*`)**: The small Brightness tile now fills with the current level and rotates its sun icon; added **Brightness Wheel Step** (`brightness_step`, 1% to 20%), inline per-monitor renaming (`brightness_names`, `set_brightness_name()`, `MAX_BRIGHTNESS_NAME`), and dynamic `±{n}%` hint translations across all 17 languages.
+- **Per-App Audio Output Selector (`crates/lucent-core/src/win32/audio.rs`, `crates/lucent-app/src/widgets/audio.rs`, `crates/lucent-app/src/widgets/act.rs`, `crates/lucent-app/src/stage.rs`, `crates/lucent-core/i18n/native.txt`)** *(upstream #313)*: Choose a dedicated audio output device (or **Follow System Default**, localized in `native.txt`) for each running app inside the Volume flyout.
 
 ## [3.0.47] - 2026-12-29 (`b55180e` .. `v3.0.47`)
 
