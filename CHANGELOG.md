@@ -2,9 +2,10 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.43] - 2026-12-29 (`b55180e` .. `v3.0.43`)
+## [3.0.44] - 2026-12-29 (`b55180e` .. `v3.0.44`)
 
 ### Features
+- **In-App AI Wallpaper Generator (`crates/lucent-core/src/providers/wallpaper_ai.rs`, `crates/lucent-core/src/storage/settings.rs`, `crates/lucent-core/src/storage/secrets.rs`, `crates/lucent-app/src/widgets/act.rs`, `crates/lucent-app/src/settings.rs`)**: Added theme-aware AI wallpaper generation directly inside **Settings > Wallpaper** supporting **Gemini** (`imagen-3.0-generate-002`, reusing `gemini_api_key`), **OpenAI** (`gpt-image-1` / `dall-e-3`), **Local SD** (Stable Diffusion WebUI / Forge `sdapi/v1/txt2img`), and **Custom** OpenAI-compatible endpoints. Generates prompts from the active theme name, primary/secondary/accent hex colors, light/dark mood, style preset (`Abstract`, `Minimal`, `Landscape`, `Aurora`, `Geometric`), and optional scene detail; saves atomically to `Pictures\Lucent Wallpapers\`; optionally auto-applies to the selected screen; and enforces HTTPS/loopback validation and a 25 MB image safety cap (with 4 unit tests).
 - **Solid Bar Under Maximized Windows (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-app/src/settings.rs`)** *(upstream #241)*: Added `solid_maximized` (default `false`) to turn live glass solid whenever a maximized window shares the screen and skip unneeded backdrop redraws while solid.
 - **Toggle Bar Visibility Hotkey (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-core/src/win32/sentinel.rs`, `crates/lucent-app/src/shell.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-app/src/settings.rs`)** *(upstream #264)*: Added `bar_hotkey` (`Off` | `Ctrl + Alt + H` | `Ctrl + Alt + B` | `F9`) with taken-shortcut warning and `Settings::toggle_bar()` (with unit test `the_bar_shortcut_always_leaves_a_way_back`).
 - **Pull-to-Unpin Tray Icons (`crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/dock/tray_pins.rs`)** *(upstream `abd7341`)*: Dragging a pinned tray icon away from the bar (`PULL_OUT`) unpins it on release while preserving left/right edge-drop anchoring.
