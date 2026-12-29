@@ -154,7 +154,7 @@ enum UserEvent {
     Cursor(usize, i32, i32),
     /// Escape or a click in another window while a menu of dock `0` is open.
     Dismiss(usize),
-    Apps(Vec<AppEntry>, HashSet<String>),
+    Apps(Vec<AppEntry>, HashSet<String>, HashMap<String, String>),
     /// An icon decoded (None: no icon for that key).
     Icon(String, Option<Vec<Vec<u8>>>),
     /// A widget picture decoded: mips and the box its image covers.
@@ -490,14 +490,24 @@ fn start_cursor_thread(index: usize, proxy: EventLoopProxy<UserEvent>, shared: A
 fn start_apps_thread(proxy: EventLoopProxy<UserEvent>, wake: Receiver<()>) {
     let _ = std::thread::Builder::new().name("lucent-apps".into()).spawn(move || {
         let own = unsafe { GetCurrentProcessId() };
-        let mut last: Option<(Vec<AppEntry>, HashSet<String>)> = None;
+        let mut last: Option<(Vec<AppEntry>, HashSet<String>, HashMap<String, String>)> = None;
         loop {
             note_foreground(own);
             let list = apps_enum::list_apps();
             let attention = dock::attention::app_ids(&list);
-            if last.as_ref().is_none_or(|(l, a)| *l != list || *a != attention) {
-                last = Some((list.clone(), attention.clone()));
-                if proxy.send_event(UserEvent::Apps(list, attention)).is_err() {
+            let badges: HashMap<String, String> = list
+                .iter()
+                .filter_map(|a| {
+                    Some((
+                        a.id.clone(),
+                        a.windows.iter().find_map(|w| lucent_core::win32::tray_host::badge(w.hwnd as isize))?,
+                    ))
+                })
+                .collect();
+            let now = (list, attention, badges);
+            if last.as_ref() != Some(&now) {
+                last = Some(now.clone());
+                if proxy.send_event(UserEvent::Apps(now.0, now.1, now.2)).is_err() {
                     return;
                 }
             }
@@ -1450,6 +1460,7 @@ struct App {
     gpus: Vec<Gpu>,
     apps: Vec<AppEntry>,
     flashing_apps: HashSet<String>,
+    badges: HashMap<String, String>,
     attention: Option<dock::attention::Hook>,
     /// Decoded icons, uploaded to every dock (one decode per icon whatever the number of monitors).
     icon_cache: lru::LruCache<String, Vec<Vec<u8>>>,
@@ -2272,6 +2283,7 @@ impl App {
             bar.renderer.set_media(m.w, m.h, &m.frames[self.media_due.map_or(0, |_| bar.dock.media_frame)].0);
         }
         bar.dock.set_attention_apps(self.flashing_apps.clone());
+        bar.dock.set_badges(self.badges.clone());
         // Only upload icons used on this monitor. Widgets request their own pictures when painted.
         for key in bar.dock.set_apps(self.apps.clone()) {
             if let Some(mips) = self.icon_cache.get(&key) {
@@ -2348,6 +2360,7 @@ impl App {
         self.sync_icon_rects();
         self.sync_keys();
         self.sync_media_monitor();
+        self.watch.poke();
         self.bars_failed = 0;
         self.flush_pending_notifications(event_loop);
         Ok(())
@@ -4969,15 +4982,17 @@ impl ApplicationHandler<UserEvent> for App {
                     bar.redraw();
                 }
             }
-            UserEvent::Apps(list, attention) => {
+            UserEvent::Apps(list, attention, badges) => {
                 self.apps = list;
                 self.sync_media_monitor();
                 if dock::tray_pins::enabled(&self.settings.app_order) {
                     self.sync_tray_entries();
                 }
                 self.flashing_apps = attention;
+                self.badges = badges;
                 for bar in &mut self.bars {
                     bar.dock.set_attention_apps(self.flashing_apps.clone());
+                    bar.dock.set_badges(self.badges.clone());
                     for key in bar.dock.set_apps(self.apps.clone()) {
                         match self.icon_cache.get(&key) {
                             Some(mips) => {
@@ -6384,6 +6399,8 @@ fn main() {
     if let Some(hook) = &attention {
         hook.set_enabled(settings.app_attention_flash);
     }
+    let badge_wake = wake.clone();
+    lucent_core::win32::tray_host::on_badge(move || { let _ = badge_wake.send(()); });
     start_apps_thread(proxy.clone(), wake_rx);
     let icons = start_icon_thread(proxy.clone());
     let pictures = start_picture_thread(proxy.clone());
@@ -6451,6 +6468,7 @@ fn main() {
         gpus: Vec::new(),
         apps: Vec::new(),
         flashing_apps: HashSet::new(),
+        badges: HashMap::new(),
         attention,
         // 87 KB each; one that left is read again from the disk cache.
         icon_cache: lru::LruCache::new(std::num::NonZeroUsize::new(96).unwrap()),

@@ -592,6 +592,8 @@ pub struct Dock {
     work_height: f32,
     window_y: f32,
     attention_apps: HashSet<String>,
+    /// App id -> icon key of the overlay icon the app put on its taskbar button (Discord/WhatsApp unread count).
+    badges: HashMap<String, String>,
     attention_phase: Option<(bool, Instant)>,
     /// « Bounce »: when each app asking for attention started to jump.
     attention_starts: HashMap<String, Instant>,
@@ -807,6 +809,7 @@ impl Dock {
             work_height: 1.0,
             window_y: 0.0,
             attention_apps: HashSet::new(),
+            badges: HashMap::new(),
             attention_phase: None,
             attention_starts: HashMap::new(),
             launching: HashMap::new(),
@@ -1653,6 +1656,10 @@ impl Dock {
             Node::App(_) => layout::app_icon(&self.size) * magnify::BULGE_PER_ICON,
             _ => it.w * 0.6,
         })
+    }
+
+    pub fn set_badges(&mut self, badges: HashMap<String, String>) {
+        self.badges = badges;
     }
 
     /// Returns whether an attention change needs a redraw. The app list and drag order stay intact.
@@ -2601,6 +2608,7 @@ impl Dock {
         }
         let focus = self.widgets.wants_focus();
         let mut load_icons = Vec::new();
+        self.widgets.want_icons.extend(self.badges.values().cloned());
         for k in std::mem::take(&mut self.widgets.want_icons) {
             // `get` keeps the icons on show the most recently used layers.
             if self.icons.get(&k).is_none() {
@@ -2760,6 +2768,11 @@ impl Dock {
                 Some(layer) => icon.icon(layer),
                 None => Quad::new(icx - size / 2.0, icy - size / 2.0, size, size, t.track).radius(size * 0.22).opacity(glyph_alpha),
             });
+            // The app's own overlay icon, on the corner Windows gives it (#82, #240).
+            if let Some(layer) = self.badges.get(&app.id).and_then(|key| self.icons.peek(key)) {
+                let side = size * 0.46;
+                quads.push(Quad::new(icx + size / 2.0 - side * 0.85, icy + size / 2.0 - side * 0.85, side, side, [0.0; 4]).icon(layer).opacity(a));
+            }
             // Running / focused indicator under the icon, with a soft accent glow on the focused app.
             let dw = self.dots.get(&app.id).copied().unwrap_or(0.0);
             if dw > 0.3 {
@@ -5086,6 +5099,19 @@ mod tests {
         d.set_attention_apps(HashSet::new());
         d.set_attention_apps(HashSet::from(["a".to_string()]));
         assert!(d.attention_lifts(at(6.0), &slots).1.is_some());
+    }
+
+    #[test]
+    fn overlay_badges_draw_on_the_app_icon() {
+        let mut d = dock(Lang::En);
+        for _ in 0..3 { d.frame(1.0, &mut Fixed, 1.0); }
+        let before = d.frame(1.0, &mut Fixed, 1.0).quads.len();
+        d.set_badges(HashMap::from([("a".to_string(), "data:image/png;base64,AA".to_string())]));
+        assert_eq!(d.frame(1.0, &mut Fixed, 1.0).load_icons, ["data:image/png;base64,AA"]);
+        d.icons.assign("data:image/png;base64,AA");
+        assert_eq!(d.frame(1.0, &mut Fixed, 1.0).quads.len(), before + 1);
+        d.set_badges(HashMap::new());
+        assert_eq!(d.frame(1.0, &mut Fixed, 1.0).quads.len(), before);
     }
 
     #[test]
