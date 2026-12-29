@@ -5736,7 +5736,10 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 let bar = &mut self.bars[i];
-                bar.cursor = (bar.window_rect.left + position.x as i32, bar.native_rect().top + position.y as i32);
+                // Windows delivers posted messages before input: this move can be older than the one that left the bar
+                // (`UserEvent::Cursor`), and would leave a preview open with the pointer far away (#287).
+                let left = overlay::cursor().filter(|&p| !bar.shared.shape.lock().near(p, NEAR_PX));
+                bar.cursor = left.unwrap_or((bar.window_rect.left + position.x as i32, bar.native_rect().top + position.y as i32));
                 let p = bar.cursor_local();
                 bar.dock.pointer_move(p);
                 if let Some(cmd) = bar.dock.tear_off() {
