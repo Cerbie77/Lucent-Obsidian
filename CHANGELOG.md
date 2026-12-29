@@ -2,7 +2,7 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.39] - 2026-12-29 (`b55180e` .. `v3.0.39`)
+## [3.0.40] - 2026-12-29 (`b55180e` .. `v3.0.40`)
 
 ### Features
 - **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.
@@ -74,6 +74,14 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
 - **Content width, Icon spacing & flex Spacer (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-app/src/ui/layout.rs`, `crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/settings.rs`)**: Added `dock_width_scale` (`60%` to `140%`, default `100%`), `icon_gap` (`0 px` to `24 px`, default `2 px`) via `layout::dock_with_gap()`, and automatic flex expansion of `spacer` widgets on full-width bars so trailing widgets (like **Clock**) sit flush at the right edge on ultrawide monitors.
 - **Scheduled sleep timer (`crates/lucent-core/src/win32/power.rs`, `crates/lucent-app/src/widgets/say.rs`, `crates/lucent-app/src/main.rs`)**: Added `PowerAction::SleepIn(u32)`, `power::poll_sleep()` in `about_to_wait()`, and `sleep in N min` parsing in Search (with unit test).
 - **Rust 2024 binding mode (`crates/lucent-core/src/win32/power.rs`)**: Removed redundant `ref mut` inside implicitly-borrowing `as_mut()` pattern in `poll_warning()`.
+- **Upstream stability, tray, display & glass fixes (`1061505`, from `Ayoub-Yone/Lucent-Obsidian` `abd7341`, `78874cb`)**:
+  - **WinUI 3 crash / `ITaskbarList::HrInit()` (`crates/lucent-core/src/win32/tray_host.rs`)** *(upstream #337)*: Exposes a `TaskbandHWND` proxy band on the `Shell_TrayWnd` host so `ITaskbarList::HrInit()` succeeds for WinUI 3 apps and captures taskbar overlay icon badges.
+  - **SMTC music crash & paused browser takeover (`crates/lucent-core/src/win32/media_smtc.rs`)** *(upstream #317)*: Reads playback and timeline state inside Windows change events to prevent `0xC0000374` / `0xC0000005` crashes and keeps active music over paused browser videos.
+  - **Ultrawide bar squash (`crates/lucent-core/src/win32/stretch.rs`)** *(upstream #312)*: Uses the active signal mode when a monitor reports an incorrect preferred mode.
+  - **Black block under card with music glow (`crates/lucent-render/src/glass.wgsl`, `crates/lucent-render/src/lib.rs`)** *(upstream #314)*: Computes the inner music glow from `own` distance instead of the joined negative distance.
+  - **Visibility, gaming & Steam tools (`crates/lucent-app/src/watch.rs`, `crates/lucent-core/src/win32/dock.rs`)** *(upstream #315, #300, #298, #269, #282)*: Ignores invisible, cloaked, or empty windows in `desktop_only`, stops genie animations from revealing hidden bars, excludes Steam tools like Aseprite from game detection, holds game hide across native Start over covering games, preserves other monitors during leave grace, and skips redundant `SHQueryUserNotificationState` polls.
+  - **Tray tooltips & small monochrome glyphs (`crates/lucent-core/src/win32/tray_icons.rs`, `crates/lucent-app/src/widgets/tray.rs`, `crates/lucent-app/src/widgets/ui.rs`)** *(upstream #301)*: Shows full multi-line tray tooltips in a window-clamped hover pill (up to `360 px`) and prefers sharper app icons for small single-glyph tray icons.
+  - **1x1 Brightness tile, sticky preview & genie/hook safety (`crates/lucent-app/src/widgets/audio.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-core/src/win32/genie.rs`, `crates/lucent-core/src/win32/genie_funnel.rs`, `crates/lucent-render/src/genie.rs`, `crates/lucent-core/src/win32/working_set.rs`, `crates/lucent-core/src/win32/win_key.rs`)** *(upstream #320, #287)*: Aligns 1x1 Brightness tile font and spacing, ignores stale `CursorMoved` events once the cursor leaves the bar, guards genie `BUSY` cleanup on panic, rejects offscreen iconic rects, clamps textures to GPU limits, and prioritizes low-level input hook threads.
 
 ### Security & Reliability
 - **Updater (`crates/lucent-app/src/update.rs`, `crates/lucent-core/src/updater.rs`)**:
