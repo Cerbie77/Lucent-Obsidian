@@ -68,6 +68,8 @@ static LAST_ERROR: AtomicI32 = AtomicI32::new(0);
 static ENABLED: AtomicBool = AtomicBool::new(false);
 /// « Visible dans les captures »: the dock glass refracts one snapshot instead of the live desktop.
 static SNAPSHOT: AtomicBool = AtomicBool::new(false);
+/// True once `prefer_the_screens_gpu` asks for a restart onto the screen's own adapter.
+static NEXT_START: AtomicBool = AtomicBool::new(false);
 /// The snapshot for the current rect is taken: the dock is capturable again and nothing is duplicated.
 static SNAP_DONE: AtomicBool = AtomicBool::new(false);
 /// Screen region the snapshot was read from (a full-width band, so a wider pill still fits): a new rect inside it
@@ -159,6 +161,21 @@ pub fn with_panel<T>(f: impl FnOnce(&FrameBuffer) -> T) -> Option<T> {
 
 pub fn status() -> String {
     STATUS.lock().clone()
+}
+
+/// The screen refuses to be read: the bar stays plain. Not while the capture is only lost and tried again.
+pub fn failed() -> bool {
+    refused(&STATUS.lock())
+}
+
+fn refused(status: &str) -> bool {
+    status.starts_with("error")
+}
+
+/// The main bar has no live glass, and a new copy of Lucent would run on the card that can read its screen. True in one
+/// run only: the choice is then written down, and `prefer_the_screens_gpu` never asks again.
+pub fn wants_new_start() -> bool {
+    NEXT_START.load(Ordering::SeqCst) && failed()
 }
 
 fn set_status(s: &str) {
@@ -1060,6 +1077,8 @@ fn prefer_the_screens_gpu() {
     };
     if asked {
         exit_log("live glass: this graphics card cannot capture the screen, Lucent uses the screen's own card from the next start");
+        // With a single card there is no other to start on.
+        NEXT_START.store(crate::win32::telemetry::graphics_cards().len() > 1, Ordering::SeqCst);
     }
 }
 
@@ -1497,6 +1516,14 @@ pub fn start(sink: Sink) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_refused_screen_leaves_the_bar_plain() {
+        assert!(refused("error: DuplicateOutput: not supported (0x887A0004) (NVIDIA GeForce RTX 3060)"));
+        for fine in ["idle", "running", "paused (fullscreen)", "lost (0x887A0026), retry in 250 ms"] {
+            assert!(!refused(fine), "{fine}");
+        }
+    }
 
     #[test]
     fn a_still_picture_is_looked_at_less_often() {

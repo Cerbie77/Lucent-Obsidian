@@ -35,6 +35,7 @@ pub fn next_check_delay(failed: bool, failures: u32) -> Duration {
 }
 
 /// Request an immediate background update check on the next poll slice.
+#[allow(dead_code)]
 pub fn poke() {
     POKE.store(true, Ordering::SeqCst);
 }
