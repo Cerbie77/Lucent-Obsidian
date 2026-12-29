@@ -260,6 +260,15 @@ pub enum Act {
     WallpaperAdd(isize, String, Option<usize>),
     /// Open the user's wallpaper folder.
     WallpaperFolder,
+    /// Generate a theme-matched AI wallpaper, save it to the user's folder, and optionally apply it.
+    WallpaperGenerate {
+        screen: Option<usize>,
+        theme_name: String,
+        primary: String,
+        secondary: String,
+        accent: String,
+        light: bool,
+    },
     /// Refetch every configured provider (accounts, places or handles changed).
     RefreshAll,
     /// Settings › About: read the update manifest (answered as `update`).
@@ -1273,6 +1282,86 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             });
             report("wallpaper", r);
         }),
+        Act::WallpaperGenerate { screen, theme_name, primary, secondary, accent, light } => {
+            let host = host.clone();
+            let poller = poller.clone();
+            rt.spawn(async move {
+                use lucent_core::providers::wallpaper_ai::{self, GenerateRequest};
+                host.emit("wallpaper:ai", serde_json::json!({ "state": "generating", "message": "Generating wallpaper…" }));
+                let s = host.settings();
+                let provider = s.wallpaper_ai_provider.clone();
+                let api_key = match provider.as_str() {
+                    "gemini" => secrets::get(host.db(), "gemini_api_key"),
+                    "openai" | "custom" => secrets::get(host.db(), "wallpaper_ai_api_key")
+                        .or_else(|| secrets::get(host.db(), "local_ai_api_key")),
+                    _ => None,
+                };
+                let screens = lucent_core::win32::wallpaper::screens().unwrap_or_default();
+                let screen_size = screens
+                    .get(screen.unwrap_or(1).saturating_sub(1))
+                    .map(|sc| sc.size)
+                    .unwrap_or((1920, 1080));
+                let prompt = wallpaper_ai::build_prompt(
+                    &theme_name,
+                    &primary,
+                    &secondary,
+                    &accent,
+                    light,
+                    &s.wallpaper_ai_style,
+                    &s.wallpaper_ai_prompt,
+                );
+                let out_dir = match lucent_core::win32::wallpaper::folder() {
+                    Some(d) => d,
+                    None => {
+                        let msg = "No Pictures folder found".to_string();
+                        host.emit("wallpaper:ai", serde_json::json!({ "state": "error", "message": msg }));
+                        return;
+                    }
+                };
+                let req = GenerateRequest {
+                    provider,
+                    url: s.wallpaper_ai_url.clone(),
+                    model: s.wallpaper_ai_model.clone(),
+                    api_key,
+                    prompt,
+                    theme_name,
+                    screen_size,
+                };
+                match wallpaper_ai::generate(req, &out_dir).await {
+                    Ok(path) => {
+                        let shown_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("wallpaper.png").to_string();
+                        let apply_err = if s.wallpaper_ai_apply {
+                            show_wallpaper(&path.to_string_lossy(), screen).err()
+                        } else {
+                            None
+                        };
+                        poller.now(Need::Wallpapers);
+                        if let Some(err) = apply_err {
+                            report("wallpaper", Err(err.clone()));
+                            host.emit("wallpaper:ai", serde_json::json!({ "state": "error", "message": format!("Saved {shown_name}, but could not apply: {err}") }));
+                        } else {
+                            host.emit("wallpaper:ai", serde_json::json!({ "state": "done", "message": format!("Saved {shown_name}"), "path": path }));
+                            host.emit("toast", serde_json::json!({
+                                "id": format!("wall-ai-{}", chrono::Utc::now().timestamp_millis()),
+                                "kind": "success",
+                                "title": "AI Wallpaper Ready",
+                                "subtitle": shown_name,
+                            }));
+                        }
+                    }
+                    Err(err) => {
+                        report("wallpaper-ai", Err(err.clone()));
+                        host.emit("wallpaper:ai", serde_json::json!({ "state": "error", "message": err }));
+                        host.emit("toast", serde_json::json!({
+                            "id": format!("wall-ai-err-{}", chrono::Utc::now().timestamp_millis()),
+                            "kind": "error",
+                            "title": "Wallpaper Generation Failed",
+                            "subtitle": err,
+                        }));
+                    }
+                }
+            });
+        }
         Act::GameRemove(launch, args) => {
             report("launcher", games::remove(host.db(), &launch, &args));
             emit("games:hidden", value(&games::hidden_count(host.db())));

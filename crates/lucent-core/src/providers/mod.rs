@@ -17,3 +17,4 @@ pub mod spotifast;
 pub mod sun;
 pub mod tools;
 pub mod trends;
+pub mod wallpaper_ai;

@@ -373,6 +373,7 @@ enum Custom {
     /// Settings › Wallpaper: which screen, and the pictures.
     WallScreens,
     Walls(looks::Walls),
+    WallpaperAi,
 }
 
 #[derive(Clone, Copy)]
@@ -1691,6 +1692,37 @@ fn build() -> Table {
     b.sub = 0;
     b.sec(Label::Bi("Lucent Stage", "Lucent Stage"), None);
     b.row(Label::Bi("Lucent Stage en fond d'écran quand une musique joue", "Lucent Stage as the Wallpaper While Music Plays"), None, toggle!(stage_wallpaper));
+    b.sec(Label::Bi("Générateur de fond d'écran IA", "AI Wallpaper Generator"), None);
+    b.row(
+        Label::Bi("Fournisseur IA", "Image Provider"),
+        None,
+        seg(&["gemini", "openai", "sd-webui", "custom"], |s| s.wallpaper_ai_provider.clone(), |s, v| s.wallpaper_ai_provider = v.into(), |_, v| match v {
+            "openai" => "OpenAI".into(),
+            "sd-webui" => "Local SD".into(),
+            "custom" => "Custom".into(),
+            _ => "Gemini".into(),
+        }),
+    );
+    b.row(Label::Bi("URL de l'API OpenAI", "OpenAI-Compatible URL"), None, text!("https://api.openai.com/v1", wallpaper_ai_url)).show = |s| s.wallpaper_ai_provider == "openai";
+    b.row(Label::Bi("URL Stable Diffusion WebUI", "Stable Diffusion WebUI URL"), None, text!("http://127.0.0.1:7860", wallpaper_ai_url)).show = |s| s.wallpaper_ai_provider == "sd-webui";
+    b.row(Label::Bi("URL personnalisée (/v1)", "Custom Endpoint URL (/v1)"), None, text!("https://…/v1", wallpaper_ai_url)).show = |s| s.wallpaper_ai_provider == "custom";
+    b.row(Label::Bi("Modèle Imagen", "Imagen Model"), None, text!("imagen-3.0-generate-002", wallpaper_ai_model)).show = |s| s.wallpaper_ai_provider == "gemini";
+    b.row(Label::Bi("Modèle d'image", "Image Model"), None, text!("gpt-image-1", wallpaper_ai_model)).show = |s| matches!(s.wallpaper_ai_provider.as_str(), "openai" | "custom");
+    b.row(Label::Bi("Clé API image (optionnelle)", "Image API Key (Optional)"), None, Ctl::Secret("wallpaper_ai_api_key")).show = |s| matches!(s.wallpaper_ai_provider.as_str(), "openai" | "custom");
+    b.row(
+        Label::Bi("Style", "Style"),
+        None,
+        seg(&["abstract", "minimal", "landscape", "aurora", "geometric"], |s| s.wallpaper_ai_style.clone(), |s, v| s.wallpaper_ai_style = v.into(), |_, v| match v {
+            "minimal" => "Minimal".into(),
+            "landscape" => "Landscape".into(),
+            "aurora" => "Aurora".into(),
+            "geometric" => "Geometric".into(),
+            _ => "Abstract".into(),
+        }),
+    );
+    b.row(Label::Bi("Détail de scène (optionnel)", "Extra Scene Detail (Optional)"), None, text!("calm misty mountains", wallpaper_ai_prompt));
+    b.row(Label::Bi("Appliquer automatiquement", "Apply Automatically"), None, toggle!(wallpaper_ai_apply));
+    b.row(Label::None, None, Ctl::Custom(Custom::WallpaperAi));
     b.sec(K("wallpaper.drawn"), Some("wallpaper.drawnDesc"));
     b.row(Label::None, None, Ctl::Custom(Custom::WallScreens));
     b.row(Label::None, None, Ctl::Custom(Custom::Walls(looks::Walls::Drawn)));
@@ -3162,6 +3194,7 @@ impl State {
             Custom::BarColor => looks::PICKER_H,
             Custom::WallScreens => if self.screens > 1 { PILL_H } else { 0.0 },
             Custom::Walls(g) => looks::walls_h(g, self.inner_w, s, c.data),
+            Custom::WallpaperAi => PILL_H + 24.0,
             Custom::AiAccounts => AI_NOTE + lucent_core::providers::chat::CHAT_AIS.len() as f32 * AI_ROW,
             Custom::LocalAi => local_items(c.data.get("local-ai"), &s.local_ai_backend).iter().map(LocalItem::h).sum(),
             Custom::GameAudio => 32.0,
@@ -4024,6 +4057,57 @@ impl State {
             Custom::BarColor => self.color_block(ui, r, s, lang, p),
             Custom::WallScreens => if self.screens > 1 { self.wall_screens(ui, r, lang) },
             Custom::Walls(g) => self.walls_block(ui, g, r, s, lang, p),
+            Custom::WallpaperAi => {
+                let status = c.data.get("wallpaper:ai");
+                let state = text(status, "state");
+                let msg = text(status, "message");
+                let busy = state == "generating";
+                let btn_lbl = if busy {
+                    lucent_core::i18n::bi(lang, "Génération…", "Generating…")
+                } else {
+                    lucent_core::i18n::bi(lang, "Générer depuis le thème", "Generate Theme Wallpaper")
+                };
+                let folder_lbl = lucent_core::i18n::bi(lang, "Ouvrir le dossier", "Open Folder");
+                let bw = pill_w(ui, btn_lbl, false);
+                let fw = pill_w(ui, folder_lbl, false);
+                let clicked = pills(ui, [ui.at(r, 0.0, bw), r[1], bw, PILL_H], &[(btn_lbl.into(), None, busy)], false);
+                if clicked.is_some() && !busy {
+                    let (start, end_opt) = bar_colors(s);
+                    let end = end_opt.unwrap_or_else(|| crate::ui::wallpaper::second(start));
+                    let th = theme::theme(&s.theme, &s.accent);
+                    let theme_name = th.id.replace('-', " ");
+                    let light = theme::oklab(start)[0] > 0.6;
+                    let screen = (self.wall_screen > 0).then_some(self.wall_screen);
+                    p.acts.push(Act::WallpaperGenerate {
+                        screen,
+                        theme_name,
+                        primary: theme::to_hex(start),
+                        secondary: theme::to_hex(end),
+                        accent: theme::to_hex(th.accent),
+                        light,
+                    });
+                }
+                if pills(ui, [ui.at(r, bw + 8.0, fw), r[1], fw, PILL_H], &[(folder_lbl.into(), None, false)], false).is_some() {
+                    p.acts.push(Act::WallpaperFolder);
+                }
+                let hint = if !msg.is_empty() {
+                    msg
+                } else {
+                    match s.wallpaper_ai_provider.as_str() {
+                        "gemini" => lucent_core::i18n::bi(lang, "Utilise la clé Gemini dans Comptes et clés.", "Reuses your Gemini API key from Accounts & Keys."),
+                        "sd-webui" => lucent_core::i18n::bi(lang, "Exécuté localement via Stable Diffusion WebUI / Forge.", "Runs locally via Stable Diffusion WebUI / Forge."),
+                        _ => lucent_core::i18n::bi(lang, "Génère aux couleurs du thème actif dans Images\\Lucent Wallpapers.", "Generates in your active theme colors to Pictures\\Lucent Wallpapers."),
+                    }
+                };
+                let color = if state == "error" {
+                    crate::widgets::ui::RED
+                } else if state == "done" {
+                    crate::widgets::ui::GREEN
+                } else {
+                    t.muted
+                };
+                ui.label(hint, 11.5, 400, r[0], r[2], r[1] + PILL_H + 12.0, Align::Start, color);
+            }
             Custom::AiAccounts => self.ai_accounts_block(ui, r, c, p),
             Custom::LocalAi => self.local_block(ui, r, s, c, p),
             Custom::GameAudio => {

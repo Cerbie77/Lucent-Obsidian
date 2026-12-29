@@ -367,6 +367,18 @@ pub struct Settings {
     pub local_ai_backend: String,
     /// Base URL for LM Studio / BionicGPT / custom OpenAI-compatible local AI server (empty = backend default).
     pub local_ai_url: String,
+    /// AI wallpaper generator provider: "gemini" | "openai" | "sd-webui" | "custom".
+    pub wallpaper_ai_provider: String,
+    /// Optional custom endpoint URL for the AI wallpaper generator.
+    pub wallpaper_ai_url: String,
+    /// Optional model name override for the AI wallpaper generator.
+    pub wallpaper_ai_model: String,
+    /// Style preset for generated theme wallpapers: "abstract" | "minimal" | "landscape" | "aurora" | "geometric".
+    pub wallpaper_ai_style: String,
+    /// Optional extra scene description merged into generated wallpaper prompts.
+    pub wallpaper_ai_prompt: String,
+    /// Apply newly generated AI wallpapers immediately to the selected screen.
+    pub wallpaper_ai_apply: bool,
     /// Smart model routing mode in AI chat: "off" | "quality" | "local".
     pub smart_route_mode: String,
     /// Include beta / pre-release GitHub releases when checking for updates.
@@ -695,6 +707,12 @@ impl Default for Settings {
             separate_browser_profiles: false,
             local_ai_backend: "ollama".into(),
             local_ai_url: String::new(),
+            wallpaper_ai_provider: "gemini".into(),
+            wallpaper_ai_url: String::new(),
+            wallpaper_ai_model: String::new(),
+            wallpaper_ai_style: "abstract".into(),
+            wallpaper_ai_prompt: String::new(),
+            wallpaper_ai_apply: true,
             smart_route_mode: "off".into(),
             update_prerelease: false,
             dock_width_scale: 100.0,
