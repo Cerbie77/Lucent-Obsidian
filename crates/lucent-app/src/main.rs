@@ -5581,17 +5581,28 @@ impl ApplicationHandler<UserEvent> for App {
                                 p.panel.show();
                             } else {
                                 let bar = &self.bars[i];
-                                let y = if bar.dock.settings.top() {
-                                    bar.window_rect.bottom + (12.0 * bar.scale) as i32
+                                let s = bar.scale;
+                                let pos = if let Some((work, _)) = overlay::areas(hmonitor(&bar.monitor)) {
+                                    (
+                                        work.left + ((work.right - work.left) / 2) - (214.0 * s) as i32,
+                                        (work.top + ((work.bottom - work.top) / 2) - (200.0 * s) as i32).max(work.top + 16),
+                                    )
                                 } else {
-                                    (bar.window_rect.top - (380.0 * bar.scale) as i32).max(24)
+                                    let y = if bar.dock.settings.top() {
+                                        bar.window_rect.bottom + (12.0 * s) as i32
+                                    } else {
+                                        (bar.window_rect.top - (380.0 * s) as i32).max(24)
+                                    };
+                                    (
+                                        bar.window_rect.left + ((bar.window_rect.right - bar.window_rect.left) / 2) - (214.0 * s) as i32,
+                                        y,
+                                    )
                                 };
-                                let pos = (
-                                    bar.window_rect.left + ((bar.window_rect.right - bar.window_rect.left) / 2) - (214.0 * bar.scale) as i32,
-                                    y,
-                                );
                                 let item = widgets::Item { instance: pinned::SYS_MON_FLOAT.into(), widget: "cpu".into(), span: widgets::Span::Two };
                                 self.open_pinned(event_loop, &pinned::Saved { item, pos, notch: false, desk: true, pages: Vec::new(), locked: false });
+                                if let Some(p) = self.pinned.last_mut().filter(|p| p.item.instance == pinned::SYS_MON_FLOAT) {
+                                    p.panel.show();
+                                }
                                 self.save_pinned();
                                 self.sync_demand();
                             }

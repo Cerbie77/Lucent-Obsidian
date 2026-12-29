@@ -337,7 +337,11 @@ struct Pull {
 }
 
 /// How far (CSS px) beyond the capsule a pulled widget must go to leave the bar.
-const PULL_OUT: f32 = 36.0;
+const PULL_OUT: f32 = 72.0;
+
+fn can_float(widget: &str) -> bool {
+    !matches!(widget, "spacer" | "divider" | "hidden-tray" | "usb" | "links" | "notifications" | "launcher" | "desk-widgets" | "shelf")
+}
 /// Room (CSS px) above / below the capsule centre the pulled drop may travel; main.rs gives the glass this much reach.
 pub const DROP_REACH: f32 = 140.0;
 /// Height (CSS px) of the band along the capsule's top and bottom rims that grabs the bar to move it.
@@ -3270,7 +3274,8 @@ impl Dock {
         let locked = self.settings.lock_widgets;
         if let Some(Press { key: Some(Key::Widget(k)), at, button: Button::Left, .. }) = self.press.as_ref().filter(|_| !locked) {
             let dy = if self.top() { p.1 - at.1 } else { at.1 - p.1 };
-            if self.widgets.input.active.is_none() && dy > 12.0 && dy > (p.0 - at.0).abs() && !self.settings.side() {
+            let floatable = self.widgets.items.get(*k).is_some_and(|it| can_float(&it.widget));
+            if floatable && self.widgets.input.active.is_none() && dy > 24.0 && dy > (p.0 - at.0).abs() * 1.5 && !self.settings.side() {
                 // The pull takes over from a sideways drag of the same press: one gesture, one drag.
                 self.wdrag = None;
                 self.pull = Some(Pull { k: *k, at: *at, out: false });
@@ -3513,7 +3518,7 @@ impl Dock {
     /// cannot stand alone: they keep the ghost and are removed on release.
     pub fn tear_off(&mut self) -> Option<Command> {
         let pl = self.pull.as_ref().filter(|pl| pl.out)?;
-        let item = self.widgets.items.get(pl.k).filter(|it| it.span != Span::Auto)?.clone();
+        let item = self.widgets.items.get(pl.k).filter(|it| it.span != Span::Auto && can_float(&it.widget))?.clone();
         let pl = self.pull.take()?;
         let p = self.cursor;
         self.press = None;
@@ -3585,7 +3590,7 @@ impl Dock {
             // The card lands where its ghost was drawn: the tile moved by the pointer travel.
             let r = self.widgets.tiles.get(pl.k).copied().unwrap_or([p.0, p.1, 0.0, 0.0]);
             let at = (r[0] + p.0 - pl.at.0, r[1] + p.1 - pl.at.1);
-            return if item.span == Span::Auto { removed } else { Some(Command::FloatWidget(item, at)) };
+            return if item.span == Span::Auto || !can_float(&item.widget) { removed } else { Some(Command::FloatWidget(item, at)) };
         }
         if let Some(rz) = self.resize.take() {
             self.press = None;

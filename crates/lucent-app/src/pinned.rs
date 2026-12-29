@@ -652,7 +652,7 @@ impl Pinned {
 
     pub fn needs(&self) -> Vec<Need> {
         // A desktop card shows the flyout view: it reads what an open flyout reads. Every page keeps its data warm.
-        let mut n: Vec<Need> = std::iter::once(&self.widget).chain(self.pages.iter().map(|p| &p.1)).flat_map(|w| w.needs(self.desk || self.notch)).collect();
+        let mut n: Vec<Need> = std::iter::once(&self.widget).chain(self.pages.iter().map(|p| &p.1)).flat_map(|w| w.needs(self.desk || self.notch || self.big)).collect();
         if self.notch {
             n.push(if self.pc_battery { Need::Telemetry } else { Need::Batteries });
             n.push(if self.call.is_some() { Need::Mic } else { Need::MicCall });
@@ -834,20 +834,38 @@ impl Pinned {
         let cover = self.cover.clone();
         let radius = self.panel.radius;
         let big = self.big;
+        let is_mon = is_monitor_widget(&self.item.widget);
         let mut toggle = false;
+        let mut want_mon = None;
         let frame = self.panel.draw(style, data, |ui, r| {
             if let Some(c) = cover.as_deref() {
                 ui.picture_blurred(&crate::island::cover_key(c), c, r, radius, 4.0);
             }
-            if !(big && widget.expanded(ui, r)) {
+            if big && is_mon {
+                want_mon = Some(desk_flyout(widget.as_mut(), ui, r));
+                toggle = std::mem::take(&mut ui.close_flyout);
+                ui.toggle_flyout = false;
+            } else if !(big && widget.expanded(ui, r)) {
                 widget.tile(ui, r, span);
+                toggle = std::mem::take(&mut ui.toggle_flyout);
+            } else {
+                toggle = std::mem::take(&mut ui.toggle_flyout);
             }
-            toggle = std::mem::take(&mut ui.toggle_flyout);
         });
-        // A click on the media card switches between the bar tile and the large player.
+        if let Some(c) = want_mon.filter(|c| (c.0 - self.panel.card.0).abs() > 0.5 || (c.1 - self.panel.card.1).abs() > 0.5) {
+            self.panel.resize(c);
+            self.panel.redraw();
+        }
+        // A click on the media card or any floating monitor tile toggles between its compact pill and full view.
         if toggle && self.item.widget == "media" {
             self.big = !self.big;
             let c = if self.big { (BIG.0, BIG.1) } else { card(&self.item, &style.size) };
+            self.panel.radius = if self.big { 22.0 } else { (c.1 * 0.36).round() };
+            self.panel.resize(c);
+            self.panel.redraw();
+        } else if toggle && is_mon {
+            self.big = !self.big;
+            let c = if self.big { (428.0, 320.0) } else { card(&self.item, &style.size) };
             self.panel.radius = if self.big { 22.0 } else { (c.1 * 0.36).round() };
             self.panel.resize(c);
             self.panel.redraw();
@@ -1353,6 +1371,10 @@ impl Pinned {
         self.sync_keyboard();
         frame
     }
+}
+
+fn is_monitor_widget(id: &str) -> bool {
+    matches!(id, "cpu" | "ram" | "gpu" | "net" | "temp" | "top-cpu" | "top-ram")
 }
 
 fn desk_flyout(widget: &mut dyn DockWidget, ui: &mut widgets::ui::Ui, r: [f32; 4]) -> (f32, f32) {

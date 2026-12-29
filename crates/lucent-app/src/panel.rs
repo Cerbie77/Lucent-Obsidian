@@ -359,8 +359,10 @@ impl Panel {
 
     pub fn show(&mut self) {
         // The tests' panels stay hidden: nothing shows on the screen of whoever runs them.
-        if !self.shown && !cfg!(test) {
-            self.shown = true;
+        if !cfg!(test) {
+            if !self.shown {
+                self.shown = true;
+            }
             if self.topmost {
                 overlay::show_float(self.hwnd);
             } else {
