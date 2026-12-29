@@ -1,5 +1,5 @@
-//! Settings › About › Updates: one check or download at a time, checked at start and every 3 hours (`watch`) and on
-//! demand, every state published as the `update` topic:
+//! Settings › About › Updates: one check or download at a time, checked at start, retried quickly after errors,
+//! polled every 15 minutes (`watch`), and on demand, every state published as the `update` topic:
 //! `checking` → `latest` | `no-release` | `error` | `available` → `downloading` → `verified` | `failed`.
 //! Installing is the app's job (`Do::Install`): taskbar back, mutex released, installer started, exit.
 
@@ -15,8 +15,35 @@ use serde_json::{Value, json};
 /// The release the last check found: what « Download » fetches.
 static FOUND: Mutex<Option<Release>> = Mutex::new(None);
 static BUSY: AtomicBool = AtomicBool::new(false);
+/// Set when the update loop should check immediately (channel changed or manual wake).
+static POKE: AtomicBool = AtomicBool::new(false);
 /// « Update now » (Start menu): install as soon as the download is verified.
 static INSTALL_WHEN_READY: AtomicBool = AtomicBool::new(false);
+
+const POLL_SECS: u64 = 15 * 60;
+const ERROR_BACKOFF_SECS: [u64; 4] = [30, 60, 120, 300];
+const POKE_SLICE: Duration = Duration::from_secs(5);
+
+/// Delay before the next background update check. Pure.
+pub fn next_check_delay(failed: bool, failures: u32) -> Duration {
+    if failed {
+        let idx = (failures as usize).saturating_sub(1).min(ERROR_BACKOFF_SECS.len() - 1);
+        Duration::from_secs(ERROR_BACKOFF_SECS[idx])
+    } else {
+        Duration::from_secs(POLL_SECS)
+    }
+}
+
+/// Request an immediate background update check on the next poll slice.
+pub fn poke() {
+    POKE.store(true, Ordering::SeqCst);
+}
+
+/// Clear the cached release (e.g. after switching stable/beta channels) and re-check soon.
+pub fn reset_channel_and_poke() {
+    *FOUND.lock() = None;
+    POKE.store(true, Ordering::SeqCst);
+}
 
 /// Guarantees `BUSY` is cleared even if a check or download unwinds on panic.
 struct BusyGuard;
@@ -27,13 +54,24 @@ impl Drop for BusyGuard {
     }
 }
 
-/// Checks at start, then every 3 hours, until an update is found (then it waits for the user).
+/// Checks immediately at start, retries quickly after transient errors (30 s -> 5 min),
+/// and re-checks every 15 minutes so new releases and the bar notification appear promptly.
 pub async fn watch(host: HostRef) {
+    let mut failures: u32 = 0;
     loop {
-        if FOUND.lock().is_none() {
-            check(host.clone()).await;
+        let failed = check_inner(host.clone(), true).await;
+        failures = if failed { failures.saturating_add(1) } else { 0 };
+        let wait = next_check_delay(failed, failures);
+        let mut waited = Duration::ZERO;
+        while waited < wait {
+            if POKE.swap(false, Ordering::SeqCst) {
+                failures = 0;
+                break;
+            }
+            let step = (wait - waited).min(POKE_SLICE);
+            tokio::time::sleep(step).await;
+            waited += step;
         }
-        tokio::time::sleep(Duration::from_secs(3 * 3600)).await;
     }
 }
 
@@ -58,20 +96,42 @@ pub fn checked(r: &Result<Option<Release>, CheckError>) -> Value {
 }
 
 pub async fn check(host: HostRef) {
+    let _ = check_inner(host, false).await;
+}
+
+/// Returns `true` if the check failed due to a transient/network error.
+async fn check_inner(host: HostRef, silent_if_found: bool) -> bool {
     if BUSY.swap(true, Ordering::SeqCst) {
-        return;
+        return false;
     }
     let _busy = BusyGuard;
-    host.emit("update", json!({ "state": "checking" }));
+    let prev = FOUND.lock().clone();
+    if !(silent_if_found && prev.is_some()) {
+        host.emit("update", json!({ "state": "checking" }));
+    }
     let prerelease = host.settings().update_prerelease;
     let r = updater::check_with_channel(VERSION, prerelease).await;
+    let failed = matches!(&r, Err(CheckError::Failed(_)));
     if let Ok(Some(rel)) = &r {
         *FOUND.lock() = Some(rel.clone());
     }
     if let Err(CheckError::Failed(e)) = &r {
         diagnostics::note("updater", "error", e);
     }
+    // Keep an already-found update badge steady if a silent refresh fails or finds the same version.
+    if silent_if_found {
+        if let Some(old) = &prev {
+            match &r {
+                Ok(Some(rel)) if rel.version != old.version => {
+                    host.emit("update", checked(&r));
+                }
+                _ => {}
+            }
+            return failed;
+        }
+    }
     host.emit("update", checked(&r));
+    failed
 }
 
 pub async fn download(host: HostRef) {
@@ -149,5 +209,15 @@ mod tests {
         assert_eq!(checked(&Ok(None))["state"], "latest");
         assert_eq!(checked(&Err(CheckError::NoRelease))["state"], "no-release");
         assert_eq!(checked(&Err(CheckError::Failed("offline".into())))["error"], "offline");
+    }
+
+    #[test]
+    fn next_check_delay_retries_errors_fast_and_polls_regularly() {
+        assert_eq!(next_check_delay(false, 0), Duration::from_secs(15 * 60));
+        assert_eq!(next_check_delay(true, 1), Duration::from_secs(30));
+        assert_eq!(next_check_delay(true, 2), Duration::from_secs(60));
+        assert_eq!(next_check_delay(true, 3), Duration::from_secs(120));
+        assert_eq!(next_check_delay(true, 4), Duration::from_secs(300));
+        assert_eq!(next_check_delay(true, 9), Duration::from_secs(300));
     }
 }

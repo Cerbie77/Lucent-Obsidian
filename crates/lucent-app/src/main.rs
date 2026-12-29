@@ -4444,6 +4444,9 @@ impl App {
         if new.bar_hotkey != old.bar_hotkey {
             lucent_core::win32::sentinel::set_bar_hotkey(&new.bar_hotkey);
         }
+        if new.update_prerelease != old.update_prerelease {
+            update::reset_channel_and_poke();
+        }
         if new.dictation != old.dictation {
             lucent_core::win32::sentinel::set_dictation_hotkey(new.dictation.enabled.then_some(&new.dictation.hotkey));
             if !new.dictation.enabled {
@@ -5493,12 +5496,13 @@ impl ApplicationHandler<UserEvent> for App {
                         changed = true;
                         if bar.visible() {
                             if topic == "update" {
-                                bar.dirty = true;
+                                bar.force();
+                            } else {
+                                bar.redraw();
                             }
-                            bar.redraw();
                         } else {
                             bar.dirty = true;
-                            if topic.starts_with("note:") {
+                            if topic.starts_with("note:") || topic == "update" {
                                 bar.wake_at = Some(Instant::now());
                             }
                         }
@@ -6101,6 +6105,9 @@ impl ApplicationHandler<UserEvent> for App {
             if let Err(e) = self.host.db().kv_set(key, &json) {
                 eprintln!("lucent-obsidian: {key}: {e}");
             }
+        }
+        if (self.pending_update_toast.is_some() || !self.pending_toasts.is_empty()) && self.toast_ready() {
+            self.flush_pending_notifications(event_loop);
         }
         if !self.toasts.is_empty() {
             if let Some(a) = self.toast_anchor() {
