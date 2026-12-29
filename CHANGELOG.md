@@ -2,9 +2,14 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.42] - 2026-12-29 (`b55180e` .. `v3.0.42`)
+## [3.0.43] - 2026-12-29 (`b55180e` .. `v3.0.43`)
 
 ### Features
+- **Solid Bar Under Maximized Windows (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-app/src/settings.rs`)** *(upstream #241)*: Added `solid_maximized` (default `false`) to turn live glass solid whenever a maximized window shares the screen and skip unneeded backdrop redraws while solid.
+- **Toggle Bar Visibility Hotkey (`crates/lucent-core/src/storage/settings.rs`, `crates/lucent-core/src/win32/sentinel.rs`, `crates/lucent-app/src/shell.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-app/src/settings.rs`)** *(upstream #264)*: Added `bar_hotkey` (`Off` | `Ctrl + Alt + H` | `Ctrl + Alt + B` | `F9`) with taken-shortcut warning and `Settings::toggle_bar()` (with unit test `the_bar_shortcut_always_leaves_a_way_back`).
+- **Pull-to-Unpin Tray Icons (`crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/dock/tray_pins.rs`)** *(upstream `abd7341`)*: Dragging a pinned tray icon away from the bar (`PULL_OUT`) unpins it on release while preserving left/right edge-drop anchoring.
+- **Multiple Calendar Feeds (`crates/lucent-core/src/providers/ical_parser.rs`, `crates/lucent-app/src/widgets/act.rs`)** *(upstream #322)*: Added `add_feeds()` so newly added `ics_urls` (space-, comma-, or newline-separated, keeping commas inside URLs) merge into saved feeds instead of replacing them (with unit test `a_new_feed_joins_the_saved_ones`).
+- **Bluetooth Battery Caching & Dual-Mode Dedup (`crates/lucent-core/src/win32/bluetooth.rs`, `crates/lucent-app/src/widgets/act.rs`)** *(upstream #302)*: Ported GATT battery level caching and duplicate Classic/LE device merging, wired into `Need::Bluetooth` via `devices_with_battery` with unit tests.
 - **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.
 - **Spacer widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)**: Added a `spacer` widget (`1x1`, `2x1`, `3x1`) under Utilities to push icon and widget groups apart on the bar.
 - **Custom Command widget (`crates/lucent-app/src/widgets/command.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)**: Added a `command` widget (`1x1`, `2x1`, `3x1`, `CATALOG` count now `71`) under Developer that runs a user-configured PowerShell command on a configurable interval (5 s to 5 min) with `CREATE_NO_WINDOW`, a 5 s timeout, and a 16 KB stdout cap, parsing JSON `{ label, value, color, progress }` or the first non-empty line (with unit tests). Flyout displays last output, error details, age, **Run now**, and command options.

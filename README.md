@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.42`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
+- **This fork (`v3.0.43`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -25,11 +25,16 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## All Improvements & Fixes in This Fork (`v3.0.42`)
+## All Improvements & Fixes in This Fork (`v3.0.43`)
 
 Built on top of upstream **v3.0.30** (`d78f438`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
 ### New Features
+- **Solid Bar Under Maximized Windows** *(upstream #241)*: optional toggle turns live glass solid when a maximized window shares the screen and skips redundant backdrop redraws while solid.
+- **Toggle Bar Visibility Hotkey** *(upstream #264)*: configurable global shortcut (`Off`, `Ctrl + Alt + H`, `Ctrl + Alt + B`, `F9`) with taken-shortcut warning to toggle bar visibility without stranding the bar.
+- **Pull-to-Unpin Tray Icons** *(upstream `abd7341`)*: drag a pinned tray icon away from the bar to unpin it while keeping left/right edge-drop anchoring.
+- **Multiple Calendar Feeds** *(upstream #322)*: new iCal/webcal feeds merge with saved feeds (space-, comma-, or newline-separated, preserving commas inside URLs).
+- **Bluetooth Battery Caching & Dual-Mode Dedup** *(upstream #302)*: caches GATT battery readings and merges duplicate Classic/LE Bluetooth nodes to show accurate percentages on connected devices.
 - **Divider widget** *(upstream #284)*: subtle hairline separator (`divider`, `Span::Auto`, 14 px wide) under **Utilities**; vertical on top/bottom bars, horizontal on side bars.
 - **Spacer widget**: blank gap widget (`spacer`, `1x1`, `2x1`, `3x1`) under **Utilities** to push icon and widget groups apart.
 - **Custom Command widget**: run any PowerShell command (`command`, `1x1`, `2x1`, `3x1`, `CATALOG` count now `71`) under **Developer** on a 5 s to 5 min interval with `CREATE_NO_WINDOW`, a 5 s timeout, and a 16 KB stdout cap, displaying JSON `{ label, value, color, progress }` or the first non-empty line. Clicking opens a flyout with full output, elapsed age, errors, **Run now**, and options.
