@@ -2,7 +2,7 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`).
 
-## [3.0.41] - 2026-12-29 (`b55180e` .. `v3.0.41`)
+## [3.0.42] - 2026-12-29 (`b55180e` .. `v3.0.42`)
 
 ### Features
 - **Divider widget (`crates/lucent-app/src/widgets/utility.rs`, `crates/lucent-app/src/widgets/mod.rs`, `crates/lucent-app/src/picker.rs`)** *(upstream #284)*: Added a `divider` widget (`Span::Auto`, 14 px wide hairline rule, vertical on top/bottom bars, horizontal on side bars), registered under Utilities in the picker.
@@ -83,6 +83,7 @@ Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d7
   - **Tray tooltips & small monochrome glyphs (`crates/lucent-core/src/win32/tray_icons.rs`, `crates/lucent-app/src/widgets/tray.rs`, `crates/lucent-app/src/widgets/ui.rs`)** *(upstream #301)*: Shows full multi-line tray tooltips in a window-clamped hover pill (up to `360 px`) and prefers sharper app icons for small single-glyph tray icons.
   - **1x1 Brightness tile, sticky preview & genie/hook safety (`crates/lucent-app/src/widgets/audio.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-core/src/win32/genie.rs`, `crates/lucent-core/src/win32/genie_funnel.rs`, `crates/lucent-render/src/genie.rs`, `crates/lucent-core/src/win32/working_set.rs`, `crates/lucent-core/src/win32/win_key.rs`)** *(upstream #320, #287)*: Aligns 1x1 Brightness tile font and spacing, ignores stale `CursorMoved` events once the cursor leaves the bar, guards genie `BUSY` cleanup on panic, rejects offscreen iconic rects, clamps textures to GPU limits, and prioritizes low-level input hook threads.
 - **Immediate update & system toast delivery (`crates/lucent-app/src/main.rs`, `2578a99`)**: Spawns `update::watch()` and `tray_host` after `sync_bars()` creates the bars, buffers incoming `UserEvent::Data` topics into `kept_data` when bars are temporarily empty, queues deferred update and system toasts (`pending_update_toast`, `pending_toasts`, max 5 deduplicated by `id`) whenever the bar is unavailable, fullscreen, gaming, or lacks a valid anchor, flushes them automatically once the bar is ready (`sync_bars()`, leaving fullscreen, leaving game mode), and sets `bar.dirty = true` on `"update"` or hidden-bar data updates so the Start button green update dot and notifications always repaint promptly (with unit test).
+- **Taskbar overlay badges & sleep-wake recovery (`crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/main.rs`, `b5b4d6e`)** *(upstream #82, #240, #168, #184, #267)*: Wires `tray_host::on_badge` and `tray_host::badge(hwnd)` through `UserEvent::Apps` into `dock.set_badges()` to draw app overlay icons (e.g. Discord/WhatsApp unread badges) on the bottom-right corner of dock icons (with unit test `overlay_badges_draw_on_the_app_icon`), and calls `self.watch.poke()` at the end of `sync_bars()` so bars recreated after sleep/wake or monitor changes evaluate and show immediately.
 
 ### Security & Reliability
 - **Updater (`crates/lucent-app/src/update.rs`, `crates/lucent-core/src/updater.rs`)**:
