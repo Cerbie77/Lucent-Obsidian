@@ -328,6 +328,8 @@ pub const NATIVE: &[(&str, &str, &str)] = &[
     ("tray.dropCancel", "Release to cancel", "Relâchez pour annuler"),
     ("tray.dragToPin", "Drag to the bar to pin", "Glissez vers la barre pour épingler"),
     ("tray.pin", "Keep on the bar", "Garder sur la barre"),
+    ("settings.glassOff", "Live glass is off", "Le verre en direct est désactivé"),
+    ("settings.glassOffHint", "Lucent cannot read this screen, so the bar stays plain. Quit Lucent and open it again. If that does not help, send the diagnostics from About.", "Lucent ne peut pas lire cet écran, la barre reste donc unie. Quittez Lucent et rouvrez-le. Si cela ne change rien, envoyez le diagnostic depuis À propos."),
     ("tray.unpin", "Remove from the bar", "Retirer de la barre"),
     ("settings.altTabHover", "Select a Window by Moving the Mouse Over It", "Sélectionner une fenêtre au survol de la souris"),
     ("settings.adminKeys", "Work Over Administrator Apps", "Fonctionner par-dessus les applications administrateur"),

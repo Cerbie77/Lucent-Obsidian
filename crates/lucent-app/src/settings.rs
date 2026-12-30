@@ -1513,6 +1513,10 @@ fn build() -> Table {
     // ------------------------------------------------ Appearance
     b.tab = Tab::Appearance;
     b.sub = 0;
+    // First on the page, and only while the glass should show and cannot (#336).
+    b.sec(K("settings.glassOff"), Some("settings.glassOffHint"));
+    b.row(Label::None, None, Ctl::Info(|_| graphics::status(), None)).show =
+        |s| crate::dock::body_of(s, true) == theme::Body::Live && s.theme != "transparent" && graphics::unavailable();
     b.sec(Label::Screens, None);
     b.row(Label::PerScreen, None, toggle!(bars_per_screen));
     b.row(Label::None, None, Ctl::Custom(Custom::Screens));
@@ -2195,6 +2199,11 @@ fn build() -> Table {
     b.t
 }
 
+/// A section that is only there while something is wrong.
+fn is_notice(title: &Label) -> bool {
+    matches!(title, Label::Key("settings.glassOff"))
+}
+
 /// A row's title: its label, or its section's when the control takes the whole row.
 fn row_title(lang: Lang, i: usize) -> String {
     let tb = table();
@@ -2226,7 +2235,7 @@ fn update_notes(v: &serde_json::Value) -> Vec<String> {
 fn search(lang: Lang, q: &str, s: &Settings) -> Vec<usize> {
     let tb = table();
     let all: Vec<usize> = (0..tb.rows.len())
-        .filter(|&i| !matches!(tb.rows[i].label, Label::Key("settings.launchMethod")) || (tb.rows[i].show)(s))
+        .filter(|&i| !(matches!(tb.rows[i].label, Label::Key("settings.launchMethod")) || is_notice(&tb.secs[tb.rows[i].sec].title)) || (tb.rows[i].show)(s))
         .collect();
     let mut hits = lucent_core::search::filter(all, q, |&i| {
         let r = &tb.rows[i];
@@ -3304,6 +3313,10 @@ impl State {
             let shown: Vec<usize> = tb.rows.iter().enumerate().filter(|(_, x)| x.sec == si && (x.show)(s)).map(|(i, _)| i).collect();
             for i in shown {
                 rows.push((i, self.geo(ui, &tb.rows[i], cw, s, c)));
+            }
+            // An empty section keeps its title (« Hidden apps »), but a notice with nothing to say is gone.
+            if rows.is_empty() && is_notice(&sec.title) {
+                continue;
             }
             blocks.push((sec.title.text(lang), desc, rows));
         }
@@ -4539,6 +4552,15 @@ mod tests {
             enable(&mut s, true);
             assert_eq!(get(&s), choice);
         }
+    }
+
+    #[test]
+    fn the_missing_glass_is_only_told_while_it_is_missing() {
+        // No capture runs in a test: the glass is fine, and nothing says otherwise.
+        let s = Settings { theme: "liquid-glass".into(), ..Settings::default() };
+        let (i, row) = table().rows.iter().enumerate().find(|(_, r)| is_notice(&table().secs[r.sec].title)).expect("the notice");
+        assert!(row.tab == Tab::Appearance && !(row.show)(&s));
+        assert!(!search(Lang::En, "live glass is off", &s).contains(&i));
     }
 
     #[test]

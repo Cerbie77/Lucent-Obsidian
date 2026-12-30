@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Shell::{
     ABM_GETSTATE, ABM_SETSTATE, ABS_ALWAYSONTOP, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage,
 };
@@ -195,21 +196,43 @@ fn uncloak_hwnd(hwnd: HWND, force_repair: bool) {
     }
 }
 
+/// Pure helper: matches Explorer's taskbar process while never targeting Lucent's own `tray_host` window.
+/// When `GetShellWindow()` temporarily returns invalid (`shell_pid == 0`, e.g. during Explorer startup/restart),
+/// falls back to accepting any external process owning `Shell_TrayWnd` / `Shell_SecondaryTrayWnd`.
+fn is_explorer_taskbar_pid(pid: u32, shell_pid: u32, self_pid: u32) -> bool {
+    if pid == 0 || pid == self_pid {
+        return false;
+    }
+    if shell_pid != 0 {
+        pid == shell_pid
+    } else {
+        true
+    }
+}
+
 /// Explorer's own `Shell_TrayWnd`. Lucent's tray host (`tray_host`) and other shells own windows of that class too,
 /// above it: the real one belongs to the desktop's process.
 pub fn primary() -> Option<HWND> {
     let shell = unsafe { GetShellWindow() };
     let shell_pid = if shell.is_invalid() { 0 } else { super::apps_enum::window_pid(shell) };
+    let self_pid = unsafe { GetCurrentProcessId() };
     let mut after: Option<HWND> = None;
+    let mut fallback: Option<HWND> = None;
     // Bounded like the loop below.
     for _ in 0..16 {
         let hwnd = unsafe { FindWindowExW(None, after, w!("Shell_TrayWnd"), None) }.ok().filter(|h| !h.is_invalid())?;
-        if shell_pid != 0 && super::apps_enum::window_pid(hwnd) == shell_pid {
-            return Some(hwnd);
+        let pid = super::apps_enum::window_pid(hwnd);
+        if is_explorer_taskbar_pid(pid, shell_pid, self_pid) {
+            if shell_pid != 0 {
+                return Some(hwnd);
+            }
+            if fallback.is_none() {
+                fallback = Some(hwnd);
+            }
         }
         after = Some(hwnd);
     }
-    None
+    fallback
 }
 
 /// Lucent stands in for the taskbar (hidden or auto-hidden) and is not quitting.
@@ -225,6 +248,7 @@ pub fn enforcing_hidden() -> bool {
 /// Primary `Shell_TrayWnd` followed by every `Shell_SecondaryTrayWnd`.
 pub fn find_taskbars() -> Vec<HWND> {
     let mut out = Vec::new();
+    let self_pid = unsafe { GetCurrentProcessId() };
     unsafe {
         out.extend(primary());
         let mut after: Option<HWND> = None;
@@ -232,7 +256,9 @@ pub fn find_taskbars() -> Vec<HWND> {
         for _ in 0..64 {
             match FindWindowExW(None, after, w!("Shell_SecondaryTrayWnd"), None) {
                 Ok(hwnd) if !hwnd.is_invalid() => {
-                    out.push(hwnd);
+                    if super::apps_enum::window_pid(hwnd) != self_pid {
+                        out.push(hwnd);
+                    }
                     after = Some(hwnd);
                 }
                 _ => break,
@@ -388,7 +414,8 @@ pub fn hide_if_explorer_taskbar(hwnd: HWND) -> bool {
     }
     let shell = unsafe { GetShellWindow() };
     let shell_pid = if shell.is_invalid() { 0 } else { super::apps_enum::window_pid(shell) };
-    if shell_pid == 0 || super::apps_enum::window_pid(hwnd) != shell_pid {
+    let self_pid = unsafe { GetCurrentProcessId() };
+    if !is_explorer_taskbar_pid(super::apps_enum::window_pid(hwnd), shell_pid, self_pid) {
         return false;
     }
     cloak_hwnd(hwnd);
@@ -596,5 +623,16 @@ mod tests {
         let round: PersistedState = serde_json::from_str(&json).unwrap();
         assert_eq!(round.original_state, 0);
         assert!(round.cloaked);
+    }
+
+    #[test]
+    fn explorer_taskbar_pid_excludes_self_and_handles_missing_shell_window() {
+        assert!(is_explorer_taskbar_pid(100, 100, 200));
+        assert!(!is_explorer_taskbar_pid(200, 100, 200));
+        assert!(!is_explorer_taskbar_pid(300, 100, 200));
+        // Explorer restart: GetShellWindow() temporarily invalid (shell_pid == 0) still matches non-self taskbars.
+        assert!(is_explorer_taskbar_pid(100, 0, 200));
+        assert!(!is_explorer_taskbar_pid(200, 0, 200));
+        assert!(!is_explorer_taskbar_pid(0, 0, 200));
     }
 }
