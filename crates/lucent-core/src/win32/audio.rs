@@ -383,7 +383,7 @@ fn read_spatial_state(device_id: &str) -> (String, Vec<SpatialFormat>) {
 }
 
 fn apply_spatial_format(device_id: &str, format_id: &str) -> Result<(), String> {
-    use windows::core::PROPVARIANT;
+    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     let wid = super::wide(device_id);
     let config: policy::IPolicyConfig =
         unsafe { CoCreateInstance(&policy::CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL) }.map_err(|e| format!("IPolicyConfig: {e}"))?;
