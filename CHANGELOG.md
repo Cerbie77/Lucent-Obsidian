@@ -2,6 +2,11 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`).
 
+## [3.0.49] - 2026-12-30 (`b4a7131` .. `v3.0.49`)
+
+### Improvements
+- **Zero-Flash Native Taskbar Cloak & Event Hook (`crates/lucent-core/src/win32/taskbar.rs`, `crates/lucent-core/src/win32/sentinel.rs`)**: Added an `EVENT_OBJECT_SHOW` WinEventHook on the existing sentinel thread with a zero-allocation UTF-16 class check (`Shell_TrayWnd` / `Shell_SecondaryTrayWnd`) and Explorer shell PID verification to cloak and re-hide the Windows taskbar on the same tick Windows tries to show it while `completely_hidden` is active (skipped while gaming). Cloaking adds `WS_EX_LAYERED | WS_EX_TRANSPARENT` with `LWA_ALPHA = 0`, saves original style flags in memory, and persists `cloaked: true` (backward-compatible `#[serde(default)]`) in `taskbar_state.json` so normal exit, `AutoHide`/`Native` switches, `Ctrl + Alt + Shift + R`, and guardian crash repair all restore full opacity and original extended styles cleanly (with 3 new unit tests).
+
 ## [3.0.48] - 2026-12-29 (`0c87b80` .. `v3.0.48`)
 
 Ported upstream **Lucent Obsidian v3.0.36** (`bf62133`, PRs #276, #279, #313, #323, #332, #335, and #336) by **Ayoub-Yone** and co-authors (`Jr`, `xiumao0`, `Melvyn John Paleguin`, `TK.Abyss`). Upstream `3.0.35` (`e845d8b`, requires `win32/like.rs`) was skipped because that feature is not in this fork.

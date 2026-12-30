@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.48`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
+- **This fork (`v3.0.49`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -25,11 +25,12 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
 
-## All Improvements & Fixes in This Fork (`v3.0.48`)
+## All Improvements & Fixes in This Fork (`v3.0.49`)
 
 Built on top of upstream **v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
 ### New Features
+- **Zero-Flash Native Taskbar Cloak**: adds an `EVENT_OBJECT_SHOW` sentinel hook with zero-allocation class filtering and reversible `WS_EX_LAYERED | WS_EX_TRANSPARENT` (`LWA_ALPHA = 0`) cloaking while `completely_hidden` is active, preventing 1-frame Windows taskbar flashes on monitor wake, Start, or Explorer restarts (fully crash-safe via `taskbar_state.json`).
 - **Animated Brightness Tile, Wheel Step & Per-App Audio Output** *(upstream v3.0.36, #313)*: small Brightness tile fills smoothly with a rotating sun icon, adds **Brightness Wheel Step** (`1%` to `20%`) and inline monitor renaming, and adds a per-app audio output selector (**Follow System Default** or any output device) inside the Volume card.
 - **Hide Apps & Overflow Tray Icons** *(upstream #330, #265)*: hide unwanted apps from Start/Search and clutter from the Hidden Icons overflow popup (`^`), and unhide them anytime under **Settings > Dock & Taskbar > Hidden Apps & Tray Icons**.
 - **Custom Bar Text Color** *(upstream #48)*: optional hex override (**Custom Bar Text Color (Hex)** under **Liquid Glass > Look & Glass**) to customize dock text color cleanly on any theme.
