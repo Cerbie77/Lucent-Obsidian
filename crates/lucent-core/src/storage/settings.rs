@@ -391,6 +391,8 @@ pub struct Settings {
     pub icon_gap: f64,
     /// Scale of dock app icons relative to bar height (70 ..= 130 %, default 100).
     pub icon_scale: f64,
+    /// Behavior when dock app icons overflow screen width: "scroll" (scrollbar) | "shrink" (auto-shrink icons to fit).
+    pub app_overflow: String,
     /// Where the System Tray (`hidden-tray`) sits on the bar: "strip" | "left" | "right".
     pub tray_edge: String,
     /// Widgets on the bar cannot be dragged, resized, pulled off or removed.
@@ -733,6 +735,7 @@ impl Default for Settings {
             dock_width_scale: 100.0,
             icon_gap: 2.0,
             icon_scale: 100.0,
+            app_overflow: "scroll".into(),
             tray_edge: "strip".into(),
             lock_widgets: false,
             lock_bar_size: false,
