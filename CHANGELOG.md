@@ -2,6 +2,11 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`).
 
+## [3.0.51] - 2026-12-30 (`80a8f97` .. `v3.0.51`)
+
+### Fixes
+- **AI Wallpaper Auto-Apply Toggle & Settings Dispatch Order (`crates/lucent-app/src/widgets/act.rs`, `crates/lucent-app/src/main.rs`, `crates/lucent-app/src/settings.rs`)**: Re-read `host.settings().wallpaper_ai_apply` right after `wallpaper_ai::generate().await` completes so turning off **Apply Generated Wallpaper Automatically** while generating never applies the image; apply `out.changed` settings before dispatching `out.frame.acts` in `main.rs` so actions reading `host.settings()` on the same frame always see updated values; clarify the toggle label and show explicit saved-only status/hint text when disabled.
+
 ## [3.0.50] - 2026-12-30 (`c361a89` .. `v3.0.50`)
 
 ### Improvements

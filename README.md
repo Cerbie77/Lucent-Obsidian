@@ -4,7 +4,7 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 ## Download
 
-- **This fork (`v3.0.50`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
+- **This fork (`v3.0.51`):** grab the installer from **[Releases](https://github.com/Cerbie77/Lucent-Obsidian/releases)** (or **[GitHub Actions](https://github.com/Cerbie77/Lucent-Obsidian/actions)** artifacts).
 - **Upstream original:** [Ayoub-Yone/Lucent-Obsidian releases](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest) (does not include this fork's changes).
 
 1. Download `LucentObsidian_<version>_x64-setup.exe`.
@@ -41,7 +41,8 @@ Six **4K UHD (`3840×2160`)** progressive `4:4:4` JPEG wallpapers (`2.44 MB` tot
 
 | Release | Date | Highlights | CI Tests |
 | --- | --- | --- | --- |
-| **[v3.0.50](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.50)** *(Latest)* | 2026-12-30 | Upgraded all 6 built-in AI theme wallpapers from over-compressed `1344×756` (`0.39 MB`) to **`3840×2160` 4K UHD** `4:4:4` (`2.44 MB`) with debanding, specular sharpening, and OLED TPDF dither | 819 expected |
+| **[v3.0.51](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.51)** *(Latest)* | 2026-12-30 | Fixed **Apply Generated Wallpaper Automatically** stale pre-await read & Settings `out.frame.acts` dispatch ordering, plus clearer saved-only status/hint | 819 expected |
+| **[v3.0.50](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.50)** | 2026-12-30 | Upgraded all 6 built-in AI theme wallpapers from over-compressed `1344×756` (`0.39 MB`) to **`3840×2160` 4K UHD** `4:4:4` (`2.44 MB`) with debanding, specular sharpening, and OLED TPDF dither | 819 expected |
 | **[v3.0.49](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.49)** | 2026-12-30 | Zero-flash native taskbar cloak (`WS_EX_LAYERED` + `LWA_ALPHA = 0`) and `EVENT_OBJECT_SHOW` sentinel hook with crash-safe `taskbar_state.json` recovery | 819 passed, 0 failed |
 | **[v3.0.48](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.48)** | 2026-12-29 | Ported upstream **v3.0.36** (`bf62133`): animated Brightness tile & wheel step, per-app audio output selector (#313), dual-GPU glass auto-restart (#336), preview hover dismissal (#332/#335), maximized open-size fix, GitHub heatmap fill (#276), ChatGPT plan casing | 816 passed, 0 failed |
 | **[v3.0.47](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.47)** | 2026-12-29 | Hide Apps from Start/Search (#330), Hide Overflow Tray Icons (#265), Hidden Apps & Tray Icons manager, Custom Bar Text Color (#48) | 807 passed, 0 failed |
@@ -50,7 +51,7 @@ Six **4K UHD (`3840×2160`)** progressive `4:4:4` JPEG wallpapers (`2.44 MB` tot
 
 > **Upstream sync status:** Includes upstream fixes and features from [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) through **`v3.0.36` (`bf62133`)**. Upstream `3.0.35` (`e845d8b`, requires `win32/like.rs`) was skipped because that feature is not in this fork. Five upstream PRs are open and clean (`#340`–`#344`).
 
-## All Improvements & Fixes in This Fork (`v3.0.50`)
+## All Improvements & Fixes in This Fork (`v3.0.51`)
 
 Built on top of upstream **v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`). See **[CHANGELOG.md](CHANGELOG.md)** for full file-by-file details.
 
