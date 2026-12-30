@@ -1348,7 +1348,10 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                 match wallpaper_ai::generate(req, &out_dir).await {
                     Ok(path) => {
                         let shown_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("wallpaper.png").to_string();
-                        let apply_err = if s.wallpaper_ai_apply {
+                        // Re-read live settings after generation completes so toggling Apply Automatically
+                        // off while generating is always respected.
+                        let apply_now = host.settings().wallpaper_ai_apply;
+                        let apply_err = if apply_now {
                             show_wallpaper(&path.to_string_lossy(), screen).err()
                         } else {
                             None
@@ -1358,11 +1361,16 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
                             report("wallpaper", Err(err.clone()));
                             host.emit("wallpaper:ai", serde_json::json!({ "state": "error", "message": format!("Saved {shown_name}, but could not apply: {err}") }));
                         } else {
-                            host.emit("wallpaper:ai", serde_json::json!({ "state": "done", "message": format!("Saved {shown_name}"), "path": path }));
+                            let status_msg = if apply_now {
+                                format!("Saved and applied {shown_name}")
+                            } else {
+                                format!("Saved {shown_name} (not applied)")
+                            };
+                            host.emit("wallpaper:ai", serde_json::json!({ "state": "done", "message": status_msg, "path": path }));
                             host.emit("toast", serde_json::json!({
                                 "id": format!("wall-ai-{}", chrono::Utc::now().timestamp_millis()),
                                 "kind": "success",
-                                "title": "AI Wallpaper Ready",
+                                "title": if apply_now { "AI Wallpaper Applied" } else { "AI Wallpaper Saved" },
                                 "subtitle": shown_name,
                             }));
                         }

@@ -3968,15 +3968,16 @@ impl App {
                 }
             }
         }
-        for a in out.frame.acts {
-            self.runner.send(a);
-        }
         let tray_size_changed = out.changed.as_ref().is_some_and(|s| s.tray_icon_size != edited.tray_icon_size);
         if let Some(s) = out.changed {
             self.apply_for(event_loop, self.settings_target, s);
         }
         if tray_size_changed {
             self.open_tray_preview();
+        }
+        // Dispatch actions after applying changed settings so handlers reading `host.settings()` see fresh values.
+        for a in out.frame.acts {
+            self.runner.send(a);
         }
         for cmd in out.cmds {
             self.settings_do(event_loop, cmd);

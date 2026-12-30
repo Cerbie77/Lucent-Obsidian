@@ -1725,7 +1725,7 @@ fn build() -> Table {
         }),
     );
     b.row(Label::Bi("Détail de scène (optionnel)", "Extra Scene Detail (Optional)"), None, text!("calm misty mountains", wallpaper_ai_prompt));
-    b.row(Label::Bi("Appliquer automatiquement", "Apply Automatically"), None, toggle!(wallpaper_ai_apply));
+    b.row(Label::Bi("Appliquer le fond d'écran généré automatiquement", "Apply Generated Wallpaper Automatically"), None, toggle!(wallpaper_ai_apply));
     b.row(Label::None, None, Ctl::Custom(Custom::WallpaperAi));
     b.sec(Label::Bi("Fonds d'écran IA des thèmes", "Built-In AI Theme Wallpapers"), None);
     b.row(Label::None, None, Ctl::Custom(Custom::Walls(looks::Walls::Theme)));
@@ -4106,6 +4106,8 @@ impl State {
                 }
                 let hint = if !msg.is_empty() {
                     msg
+                } else if !s.wallpaper_ai_apply {
+                    lucent_core::i18n::bi(lang, "Enregistre dans Images\\Lucent Wallpapers sans modifier votre fond d'écran.", "Saves to Pictures\\Lucent Wallpapers without changing your desktop.")
                 } else {
                     match s.wallpaper_ai_provider.as_str() {
                         "gemini" => lucent_core::i18n::bi(lang, "Utilise la clé Gemini dans Comptes et clés.", "Reuses your Gemini API key from Accounts & Keys."),
