@@ -2,6 +2,11 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`).
 
+## [3.0.50] - 2026-12-30 (`c361a89` .. `v3.0.50`)
+
+### Improvements
+- **4K UHD Built-In AI Theme Wallpapers (`crates/lucent-app/assets/wallpapers/*.jpg`)**: Rebuilt all 6 bundled wallpapers (**Liquid Glass**, **Obsidian**, **Cobalt**, **Purple**, **Teal**, and **Frost**) from the original high-bitrate `400–482 KB` sources instead of the over-compressed `52–98 KB` files, upscaled from `1344×756` to **`3840×2160` (4K UHD)** in float32 precision with gradient-aware debanding, edge-aware specular sharpening, TPDF dithering (eliminates dark OLED banding), and progressive `4:4:4` JPEG encoding (`Q92`, `2.44 MB` total for all 6 wallpapers).
+
 ## [3.0.49] - 2026-12-30 (`b4a7131` .. `v3.0.49`)
 
 ### Improvements
