@@ -9,13 +9,17 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::Shell::{
     ABM_GETSTATE, ABM_SETSTATE, ABS_ALWAYSONTOP, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, GW_OWNER, GetShellWindow, GetWindow, IsWindowVisible, PostMessageW, SW_HIDE, SW_SHOWNA, ShowWindow, WM_CLOSE,
+    EnumWindows, FindWindowExW, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetLayeredWindowAttributes,
+    GetShellWindow, GetWindow, GetWindowLongPtrW, IsWindowVisible, LWA_ALPHA, PostMessageW,
+    SW_HIDE, SW_SHOWNA, SetLayeredWindowAttributes, SetWindowLongPtrW, ShowWindow, WM_CLOSE,
+    WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 use windows::core::{BOOL, w};
 
@@ -43,6 +47,15 @@ impl TaskbarMode {
 #[derive(Serialize, Deserialize)]
 struct PersistedState {
     original_state: u32,
+    #[serde(default)]
+    cloaked: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CloakedStyle {
+    hwnd: isize,
+    had_layered: bool,
+    had_transparent: bool,
 }
 
 /// `u32::MAX` means "not captured yet".
@@ -53,17 +66,19 @@ static CURRENT_MODE: AtomicI64 = AtomicI64::new(0);
 /// Latched by `restore_for_exit`: once lucent is quitting nothing may hide the taskbar again
 /// (the state file is already gone, so a later hard kill could not repair it).
 static QUITTING: AtomicBool = AtomicBool::new(false);
+/// Original extended styles of taskbars we cloaked with `WS_EX_LAYERED` + `WS_EX_TRANSPARENT`.
+static CLOAKED_STYLES: Mutex<Vec<CloakedStyle>> = Mutex::new(Vec::new());
 
 fn state_file() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(|appdata| PathBuf::from(appdata).join("lucent").join("taskbar_state.json"))
 }
 
-fn persist_original(state: u32) {
+fn persist_original(state: u32, cloaked: bool) {
     if let Some(path) = state_file() {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if let Ok(json) = serde_json::to_string(&PersistedState { original_state: state }) {
+        if let Ok(json) = serde_json::to_string(&PersistedState { original_state: state, cloaked }) {
             let _ = std::fs::write(path, json);
         }
     }
@@ -75,10 +90,109 @@ fn clear_persisted() {
     }
 }
 
-fn read_persisted() -> Option<u32> {
+fn read_persisted() -> Option<PersistedState> {
     let path = state_file()?;
     let text = std::fs::read_to_string(path).ok()?;
-    serde_json::from_str::<PersistedState>(&text).ok().map(|p| p.original_state)
+    serde_json::from_str::<PersistedState>(&text).ok()
+}
+
+/// Pure helper: computes the cloaked ex-style (`WS_EX_LAYERED | WS_EX_TRANSPARENT`) or restores original flags.
+fn compute_ex_style(ex: isize, cloak: bool, had_layered: bool, had_transparent: bool) -> isize {
+    let layered = WS_EX_LAYERED.0 as isize;
+    let transparent = WS_EX_TRANSPARENT.0 as isize;
+    if cloak {
+        ex | layered | transparent
+    } else {
+        let mut next = ex;
+        if !had_layered {
+            next &= !layered;
+        }
+        if !had_transparent {
+            next &= !transparent;
+        }
+        next
+    }
+}
+
+/// Pure helper: true for Explorer's primary and secondary taskbar window classes.
+#[cfg(test)]
+fn is_shell_taskbar_class_name(name: &str) -> bool {
+    name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd"
+}
+
+/// Zero-allocation stack check for `EVENT_OBJECT_SHOW`.
+fn is_shell_taskbar_class(hwnd: HWND) -> bool {
+    let mut buf = [0u16; 32];
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) } as usize;
+    if len == 0 || len >= buf.len() {
+        return false;
+    }
+    let slice = &buf[..len];
+    let primary = w!("Shell_TrayWnd");
+    let secondary = w!("Shell_SecondaryTrayWnd");
+    unsafe { slice == primary.as_wide() || slice == secondary.as_wide() }
+}
+
+/// Make an Explorer taskbar window completely transparent and click-through so even a 1-frame `ShowWindow`
+/// from Windows cannot flash or eat bottom-edge clicks while `completely_hidden` is active.
+fn cloak_hwnd(hwnd: HWND) {
+    let raw = hwnd.0 as isize;
+    let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+    {
+        let mut styles = CLOAKED_STYLES.lock();
+        if !styles.iter().any(|s| s.hwnd == raw) {
+            if styles.len() >= 64 {
+                styles.remove(0);
+            }
+            styles.push(CloakedStyle {
+                hwnd: raw,
+                had_layered: ex & (WS_EX_LAYERED.0 as isize) != 0,
+                had_transparent: ex & (WS_EX_TRANSPARENT.0 as isize) != 0,
+            });
+        }
+    }
+    let target = compute_ex_style(ex, true, false, false);
+    if target != ex {
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, target);
+        }
+    }
+    unsafe {
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 0, LWA_ALPHA);
+    }
+}
+
+/// Restore opacity and original extended style flags on a cloaked taskbar window.
+fn uncloak_hwnd(hwnd: HWND, force_repair: bool) {
+    let raw = hwnd.0 as isize;
+    let saved = {
+        let mut styles = CLOAKED_STYLES.lock();
+        styles.iter().position(|s| s.hwnd == raw).map(|idx| styles.swap_remove(idx))
+    };
+    let (had_layered, had_transparent) = match saved {
+        Some(s) => (s.had_layered, s.had_transparent),
+        None if force_repair => {
+            // Guardian / cross-process crash repair: only undo if the window is actually stuck at alpha 0.
+            let mut alpha = 255u8;
+            let mut flags = Default::default();
+            let ok = unsafe { GetLayeredWindowAttributes(hwnd, None, Some(&mut alpha), Some(&mut flags)) }.is_ok();
+            if !ok || alpha != 0 {
+                return;
+            }
+            (false, false)
+        }
+        None => return,
+    };
+    let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+    unsafe {
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+    }
+    let target = compute_ex_style(ex, false, had_layered, had_transparent);
+    if target != ex {
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, target);
+        }
+    }
 }
 
 /// Explorer's own `Shell_TrayWnd`. Lucent's tray host (`tray_host`) and other shells own windows of that class too,
@@ -101,6 +215,11 @@ pub fn primary() -> Option<HWND> {
 /// Lucent stands in for the taskbar (hidden or auto-hidden) and is not quitting.
 pub fn replaced() -> bool {
     !QUITTING.load(Ordering::SeqCst) && CURRENT_MODE.load(Ordering::SeqCst) != 0
+}
+
+/// True while `completely_hidden` is actively enforced (used by the zero-flash `EVENT_OBJECT_SHOW` hook).
+pub fn enforcing_hidden() -> bool {
+    !QUITTING.load(Ordering::Relaxed) && CURRENT_MODE.load(Ordering::Relaxed) == 2
 }
 
 /// Primary `Shell_TrayWnd` followed by every `Shell_SecondaryTrayWnd`.
@@ -165,16 +284,19 @@ fn change_state(state: u32, wait: bool) {
     }
 }
 
-fn show_all() {
+fn show_all(force_repair: bool) {
     for hwnd in find_taskbars() {
+        uncloak_hwnd(hwnd, force_repair);
         unsafe {
             let _ = ShowWindow(hwnd, SW_SHOWNA);
         }
     }
+    CLOAKED_STYLES.lock().clear();
 }
 
 fn hide_all() {
     for hwnd in find_taskbars() {
+        cloak_hwnd(hwnd);
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
@@ -186,8 +308,8 @@ fn hide_all() {
 pub fn repair_from_persisted() -> bool {
     match read_persisted() {
         Some(previous) => {
-            show_all();
-            change_state(previous, true);
+            show_all(previous.cloaked);
+            change_state(previous.original_state, true);
             // Explorer already gone (shutdown): it never got the state, the next launch's `init` applies it.
             if shell_running() {
                 clear_persisted();
@@ -202,9 +324,9 @@ pub fn repair_from_persisted() -> bool {
 /// repair the taskbar using the persisted original and keep that as the true original.
 pub fn init() {
     if let Some(previous) = read_persisted() {
-        show_all();
-        change_state(previous, false);
-        ORIGINAL_STATE.store(previous, Ordering::SeqCst);
+        show_all(previous.cloaked);
+        change_state(previous.original_state, false);
+        ORIGINAL_STATE.store(previous.original_state, Ordering::SeqCst);
     } else {
         let state = get_state();
         ORIGINAL_STATE.store(state & (ABS_AUTOHIDE | ABS_ALWAYSONTOP), Ordering::SeqCst);
@@ -231,15 +353,15 @@ pub fn apply(mode: TaskbarMode) {
         }
         TaskbarMode::AutoHide => {
             let original = capture_original_once();
-            persist_original(original);
+            persist_original(original, false);
             MODIFIED.store(true, Ordering::SeqCst);
             CURRENT_MODE.store(1, Ordering::SeqCst);
-            show_all();
+            show_all(false);
             change_state(ABS_AUTOHIDE | (original & ABS_ALWAYSONTOP), false);
         }
         TaskbarMode::CompletelyHidden => {
             let original = capture_original_once();
-            persist_original(original);
+            persist_original(original, true);
             MODIFIED.store(true, Ordering::SeqCst);
             CURRENT_MODE.store(2, Ordering::SeqCst);
             change_state(ABS_AUTOHIDE | (original & ABS_ALWAYSONTOP), false);
@@ -258,12 +380,34 @@ pub fn reapply() {
     }
 }
 
+/// Called on the sentinel's `EVENT_OBJECT_SHOW` hook: immediately cloaks and hides an Explorer taskbar
+/// before Windows can render a single visible frame. Returns true when a visible taskbar was hidden.
+pub fn hide_if_explorer_taskbar(hwnd: HWND) -> bool {
+    if !enforcing_hidden() || !is_shell_taskbar_class(hwnd) {
+        return false;
+    }
+    let shell = unsafe { GetShellWindow() };
+    let shell_pid = if shell.is_invalid() { 0 } else { super::apps_enum::window_pid(shell) };
+    if shell_pid == 0 || super::apps_enum::window_pid(hwnd) != shell_pid {
+        return false;
+    }
+    cloak_hwnd(hwnd);
+    if unsafe { IsWindowVisible(hwnd).as_bool() } {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+        return true;
+    }
+    false
+}
+
 /// In `completely_hidden` mode Windows re-shows the tray when Start opens; hide it again.
 pub fn enforce_hidden() {
-    if QUITTING.load(Ordering::SeqCst) || CURRENT_MODE.load(Ordering::SeqCst) != 2 {
+    if !enforcing_hidden() {
         return;
     }
     for hwnd in find_taskbars() {
+        cloak_hwnd(hwnd);
         unsafe {
             if IsWindowVisible(hwnd).as_bool() {
                 let _ = ShowWindow(hwnd, SW_HIDE);
@@ -314,7 +458,7 @@ pub fn restore_for_exit() {
     let modified = MODIFIED.load(Ordering::SeqCst);
     let flips = modified && original != u32::MAX && get_state() & ABS_AUTOHIDE != original & ABS_AUTOHIDE;
     if modified {
-        show_all();
+        show_all(false);
     }
     // A normal quit has time to keep the desktop icons in place, for the taskbar and for the reserved band alike (#236);
     // restore() below stays the plain, instant path.
@@ -352,7 +496,7 @@ pub fn restore() {
     // messing up my desktop icons »). Not on the way out, where `restore_for_exit` already kept them.
     let icons = if (reserved || flips) && !QUITTING.load(Ordering::SeqCst) { super::desktop_icons::keep() } else { None };
     super::appbar::release_all();
-    show_all();
+    show_all(false);
     let mut applied = true;
     if MODIFIED.swap(false, Ordering::SeqCst) {
         if flips {
@@ -417,5 +561,40 @@ mod tests {
         assert_eq!(cells(&back), cells(&before), "icons changed cells after flipping back");
         assert_eq!(restored.positions(), before.positions(), "reapply puts every icon back exactly");
         println!("{} icons kept their cells through both flips", before.positions().len());
+    }
+
+    #[test]
+    fn shell_taskbar_class_matches_only_explorer_bars() {
+        assert!(is_shell_taskbar_class_name("Shell_TrayWnd"));
+        assert!(is_shell_taskbar_class_name("Shell_SecondaryTrayWnd"));
+        assert!(!is_shell_taskbar_class_name("Shell_TrayWnd2"));
+        assert!(!is_shell_taskbar_class_name("Notepad"));
+        assert!(!is_shell_taskbar_class_name(""));
+    }
+
+    #[test]
+    fn cloak_ex_style_preserves_original_flags() {
+        let base: isize = 0x0000_0088; // arbitrary unrelated flags (e.g. TOOLWINDOW | TOPMOST)
+        let layered = WS_EX_LAYERED.0 as isize;
+        let transparent = WS_EX_TRANSPARENT.0 as isize;
+
+        let cloaked = compute_ex_style(base, true, false, false);
+        assert_eq!(cloaked, base | layered | transparent);
+        assert_eq!(compute_ex_style(cloaked, false, false, false), base);
+        assert_eq!(compute_ex_style(cloaked, false, true, false), base | layered);
+        assert_eq!(compute_ex_style(cloaked, false, false, true), base | transparent);
+        assert_eq!(compute_ex_style(cloaked, false, true, true), base | layered | transparent);
+    }
+
+    #[test]
+    fn persisted_state_defaults_cloaked_to_false_for_old_files() {
+        let legacy: PersistedState = serde_json::from_str(r#"{"original_state":2}"#).unwrap();
+        assert_eq!(legacy.original_state, 2);
+        assert!(!legacy.cloaked);
+
+        let json = serde_json::to_string(&PersistedState { original_state: 0, cloaked: true }).unwrap();
+        let round: PersistedState = serde_json::from_str(&json).unwrap();
+        assert_eq!(round.original_state, 0);
+        assert!(round.cloaked);
     }
 }
