@@ -563,6 +563,9 @@ pub struct Dock {
     widget_scroll_ids: Vec<usize>,
     /// Dragging the app strip's scroll bar: the pointer's offset from the thumb's start.
     sbar: Option<(usize, f32)>,
+    /// Auto-shrink multiplier (`0.35..=1.0`) and tightened gap when `app_overflow == "shrink"`.
+    app_fit_scale: f32,
+    app_fit_gap: f32,
     /// The real window (CSS px); `window` is the strip's, turned a quarter on a side bar.
     screen: (f32, f32),
     /// Adaptive bar: 0 = floating capsule, 1 = stretched along the whole edge; `wide` = a maximized app is in front.
@@ -827,6 +830,8 @@ impl Dock {
             views: [None, None],
             widget_scroll_ids: Vec::new(),
             sbar: None,
+            app_fit_scale: 1.0,
+            app_fit_gap: layout::SLOT_GAP,
             screen: (1.0, 1.0),
             glass_ink: 0.0,
         };
@@ -1378,12 +1383,19 @@ impl Dock {
         self.melt.is_some() || self.pull.is_some() || self.lure.is_some() || self.volume.is_some()
     }
 
+    /// Size adjusted by `app_fit_scale` when `app_overflow == "shrink"` shrinks app icons to fit.
+    fn app_size(&self) -> Size {
+        let mut sz = self.size;
+        sz.app_icon_scale *= self.app_fit_scale;
+        sz
+    }
+
     /// The app icon's resting rect (no magnification, no slide), CSS px in the window: the genie's target.
     pub fn icon_rect(&self, app_id: &str) -> Option<[f32; 4]> {
         let pill = self.rest_pill(self.pill_w);
         let cx = pill[0] + pill[2] / 2.0 + self.pos.get(&Key::App(app_id.to_string())).copied()?;
         let cy = pill[1] + pill[3] / 2.0;
-        let s = layout::app_icon(&self.size);
+        let s = layout::app_icon(&self.app_size());
         self.to_window([cx - s / 2.0, cy - s / 2.0, s, s])
     }
 
@@ -1439,13 +1451,13 @@ impl Dock {
     fn pin_marker(&self) -> Option<[f32; 4]> {
         let slot = self.pin_slot?;
         let [x, y, w, h] = self.screen_pill();
-        let len = layout::app_icon(&self.size) * 0.85;
+        let len = layout::app_icon(&self.app_size()) * 0.85;
         let after = slot >= self.apps.len();
         let mut at = if self.apps.is_empty() {
             if self.side() { y + h / 2.0 } else { self.pin_center(&self.layout.get(Node::Empty)?)? }
         } else {
             let node = self.layout.get(Node::App(slot.min(self.apps.len() - 1)))?;
-            let step = if self.side() { self.tile() + self.size.gap.max(4.0) } else { node.w + self.settings.icon_gap.clamp(0.0, 24.0) as f32 };
+            let step = if self.side() { self.tile() + self.size.gap.max(4.0) } else { node.w + self.app_fit_gap };
             self.pin_center(&node)? + if after != self.rtl() { step / 2.0 } else { -step / 2.0 }
         };
         if self.side() {
@@ -1829,7 +1841,30 @@ impl Dock {
     /// the room left, then the widest contiguous widget run scrolls (`scroll[1]`) without crossing over apps.
     fn fit_layout(&mut self, start_w: f32, strip: &[layout::Strip], empty_w: f32) -> layout::DockLayout {
         let icon_gap = self.settings.icon_gap.clamp(0.0, 24.0) as f32;
+        self.app_fit_scale = 1.0;
+        self.app_fit_gap = icon_gap;
         let mut l = layout::dock_with_gap(&self.size, start_w, self.settings.start_slot as usize, strip, empty_w, self.rtl(), icon_gap);
+        if self.settings.app_overflow == "shrink" && !self.side() && l.width > self.window.0 - 16.0 && !self.apps.is_empty() {
+            let app_bounds: Vec<(f32, f32)> = l.items.iter().filter(|p| matches!(p.node, Node::App(_))).map(|p| (p.x, p.x + p.w)).collect();
+            if !app_bounds.is_empty() {
+                let start = app_bounds.iter().map(|a| a.0).fold(f32::MAX, f32::min);
+                let end = app_bounds.iter().map(|a| a.1).fold(f32::MIN, f32::max);
+                let apps_span = (end - start).max(1.0);
+                let excess = l.width - (self.window.0 - 16.0);
+                let target_span = (apps_span - excess).max(0.0);
+                let ratio = (target_span / apps_span).clamp(0.35, 1.0);
+                let fit_gap = if icon_gap > 0.0 { (icon_gap * ratio).max(1.0) } else { 0.0 };
+                let n = app_bounds.len() as f32;
+                let slot_pad = (4.0 * self.size.width_scale.clamp(0.6, 2.0)).clamp(2.0, 16.0);
+                let natural_icon = layout::app_icon(&self.size);
+                let target_per_app = (target_span - fit_gap * (n - 1.0).max(0.0)) / n;
+                let target_icon = (target_per_app - slot_pad).clamp(14.0, natural_icon);
+                self.app_fit_scale = (target_icon / natural_icon.max(1.0)).clamp(0.35, 1.0);
+                self.app_fit_gap = fit_gap;
+                let sz = self.app_size();
+                l = layout::dock_with_gap(&sz, start_w, self.settings.start_slot as usize, strip, empty_w, self.rtl(), fit_gap);
+            }
+        }
         if (self.settings.full_bar() || self.full > 0.5) && !self.side() && self.window.0 > l.width + 1.0 {
             let spacers: Vec<usize> = strip
                 .iter()
@@ -1895,7 +1930,7 @@ impl Dock {
         let widget_run = widest_widget_run(&l.items);
         let apps_orig_start = l.items.iter().filter(|p| matches!(p.node, Node::App(_))).map(|p| p.x).fold(f32::MAX, f32::min);
         // The apps give way first, then the widest contiguous run of widgets; each keeps a little of itself on show.
-        let keep = [2.0 * layout::slot_width(&self.size), 120.0];
+        let keep = [2.0 * layout::slot_width(&self.app_size()), 120.0];
         for k in 0..2 {
             let in_k = |n: Node| match (k, n) {
                 (0, Node::App(_)) => true,
@@ -1976,8 +2011,10 @@ impl Dock {
     }
 
     /// Strip `k`'s visible part on screen (x, width), while it scrolls.
+    /// Uses `mid() - layout.width / 2.0` (matching `rect_of`) so stretched full-width / adaptive bars never shift the clip box.
     fn strip_window(&self, k: usize) -> Option<(f32, f32)> {
-        self.views[k].map(|(x, w, _)| (self.pill()[0] + x, w))
+        let origin = self.mid() - self.layout.width / 2.0;
+        self.views[k].map(|(x, w, _)| (origin + x, w))
     }
 
     /// Strip `k`'s fades at its left and right ends: up to `FADE` px, as much as is scrolled out of sight there.
@@ -2252,7 +2289,7 @@ impl Dock {
         let wslots = self.widget_slots();
         let wdrag_to = self.widget_target();
         let wstep = wdrag_to.and_then(|(f, _)| wslots.get(f)).map_or(0.0, |s| s.2 + self.size.gap);
-        let step = layout::slot_width(&self.size) + self.settings.icon_gap.clamp(0.0, 24.0) as f32;
+        let step = layout::slot_width(&self.app_size()) + self.app_fit_gap;
         let items = self.layout.items.clone();
         // The open-apps group (centre from the pill centre, width with its gaps) while it is dragged.
         let apps_block = self.adrag.as_ref().and_then(|_| {
@@ -2339,7 +2376,8 @@ impl Dock {
         let mid = self.mid();
         let strip: Vec<(f32, f32)> = slots.iter().map(|&(i, _, w)| (mid + self.pos.get(&self.key(Node::App(i))).copied().unwrap_or(0.0) - w / 2.0, w)).collect();
         let bulge = if self.settings.glass_bulge { magnify::GLASS_BULGE } else { 0.0 };
-        let cap = magnify::max_icon_scale(self.size.height / 2.0, layout::app_icon(&self.size) / 2.0, 0.0, self.size.height, bulge, magnify::MAG_LIFT);
+        let app_sz = self.app_size();
+        let cap = magnify::max_icon_scale(self.size.height / 2.0, layout::app_icon(&app_sz) / 2.0, 0.0, self.size.height, bulge, magnify::MAG_LIFT);
         let km = 1.0 - (-dt * magnify::SPRING).exp();
         let calm = self.drag.is_none() && self.pin_slot.is_none() && self.wdrag.is_none() && self.menu.is_none() && self.menu_drop.is_none();
         let app_view = self.strip_window(0);
@@ -2350,7 +2388,7 @@ impl Dock {
         let free = if self.views == [None, None] { [mid - half, self.window.0 - mid - half].map(|r| (r - WAVE_MARGIN).max(0.0)) } else { [0.0; 2] };
         let air = if self.views[0].is_some() { f32::MAX } else { self.size.gap * 0.8 };
         let room = (!self.settings.icon_magnify_in_place).then(|| free.map(|r| r + air));
-        let mut st = self.mag.step(km, &strip, self.cursor.0, over_apps && calm && !crate::motion::reduced() && !self.side(), cap, layout::app_icon(&self.size), room);
+        let mut st = self.mag.step(km, &strip, self.cursor.0, over_apps && calm && !crate::motion::reduced() && !self.side(), cap, layout::app_icon(&app_sz), room);
         if !self.settings.icon_magnify {
             st.reach = [0.0; 2];
             // « Icons grow on hover » off: the icons stay put, the name label and the droplet still follow the cursor.
@@ -2769,7 +2807,7 @@ impl Dock {
             if (self.settings.show_icon_hover && hovered == Some(&key) && mo.scale < 1.02) || dragged == Some(i) {
                 quads.push(Quad::new(r[0], r[1], r[2], r[3], t.card_hover).radius(12.0).scaled(press).opacity(a));
             }
-            let size = layout::app_icon(&self.size) * mo.scale * press;
+            let size = layout::app_icon(&self.app_size()) * mo.scale * press;
             // `lift` is negative away from the screen edge; a jump adds to it. A side bar's icons jump sideways.
             let jump = attention_lifts.get(&app.id).copied().unwrap_or(0.0);
             let (lift, aside) = if self.side() { (mo.lift, if self.top() { jump } else { -jump }) } else { (mo.lift - jump, 0.0) };
@@ -2799,7 +2837,7 @@ impl Dock {
             if dw > 0.3 {
                 let color = if app.is_active { t.accent } else { t.muted };
                 // Just under the icon, which reaches past the tile's own bottom line on a big bar, and further once grown.
-                let below = (layout::app_icon(&self.size) / 2.0).max(icy - pill_cy + size / 2.0);
+                let below = (layout::app_icon(&self.app_size()) / 2.0).max(icy - pill_cy + size / 2.0);
                 let (dx, dy) = (slot_cx - dw / 2.0, (r[1] + r[3] - 5.0).max((pill_cy + below + 1.0).min(pill[1] + pill[3] - 4.0)));
                 if app.is_active && self.settings.show_active_glow {
                     quads.push(Quad::new(dx, dy, dw, 3.0, with_alpha(t.accent, 0.45)).radius(1.5).soft(3.0).opacity(a));
@@ -2856,7 +2894,7 @@ impl Dock {
         let r = self.rect_of(&Key::App(id.clone()), w);
         let shift = self.motion.get(si).map_or(0.0, |mo| mo.shift);
         let a = (left / 0.25).min(1.0);
-        let side = layout::app_icon(&self.size).min(r[3]);
+        let side = layout::app_icon(&self.app_size()).min(r[3]);
         let (cx, cy) = (r[0] + shift + w / 2.0, r[1] + r[3] / 2.0);
         p.quad(Quad::new(cx - side / 2.0, cy - side / 2.0, side, side, [0.0, 0.0, 0.0, 0.62]).radius(side * 0.28).opacity(a));
         let label = format!("{}", v.round());
@@ -5927,6 +5965,36 @@ mod tests {
         }
         assert!(!d.over_strip, "hovering a widget must not activate app-strip magnification");
         assert!(d.label_app.is_none(), "hovering a widget must not show a clipped app's label");
+    }
+
+    #[test]
+    fn shrink_overflow_scales_icons_to_fit_and_full_width_scroll_clip_stays_aligned() {
+        // 1. "shrink" mode scales app icons down to fit without enabling a scrollbar or clipping.
+        let mut s = Settings::default();
+        s.app_overflow = "shrink".into();
+        let mut d = Dock::new(s, Lang::En);
+        d.set_window(560.0, d.window_height());
+        d.set_apps((0..14).map(|i| app(&format!("app{i}"), &[])).collect());
+        d.frame(1.0 / 60.0, &mut Fixed, 1.0);
+        assert!(d.views[0].is_none(), "shrink mode fits without scrolling");
+        assert_eq!(d.max_scroll(0), 0.0);
+        assert!(d.app_fit_scale < 1.0, "icons scaled down to fit: {}", d.app_fit_scale);
+        assert!(d.layout.width <= d.window.0 - 15.9, "layout {} fits within window {}", d.layout.width, d.window.0);
+
+        // 2. "scroll" mode on a full-width bar keeps strip_window(0) aligned with App(0)'s screen rect.
+        let mut s2 = Settings::default();
+        s2.full_width = true;
+        s2.app_overflow = "scroll".into();
+        let mut d2 = Dock::new(s2, Lang::En);
+        d2.set_window(520.0, d2.window_height());
+        d2.set_apps((0..16).map(|i| app(&format!("app{i}"), &[])).collect());
+        for _ in 0..60 {
+            d2.frame(1.0 / 60.0, &mut Fixed, 1.0);
+        }
+        let (clip_x, _) = d2.strip_window(0).expect("scroll mode overflows");
+        let app0 = d2.layout.get(Node::App(0)).unwrap();
+        let app0_rect = d2.rect_of(&Key::App("app0".into()), app0.w);
+        assert!((clip_x - app0_rect[0]).abs() < 0.5, "clip_x {clip_x} must match app0_rect[0] {}", app0_rect[0]);
     }
 }
 
