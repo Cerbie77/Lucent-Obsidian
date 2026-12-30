@@ -17,13 +17,37 @@ A native Rust glass taskbar replacement for Windows 10 and 11 (x64). This is a f
 
 - **Apps & taskbar replacement:** Pinned and running apps, optional separate Chromium browser profiles, window previews, jump lists, per-app volume scrolling, drag-and-drop pinning (`.lnk`, `.url`, `.exe`, folders), drag-to-pin tray icons from Hidden Icons, and multi-monitor bars on any screen edge (top, bottom, left, or right) with configurable edge offset.
 - **Music & Lucent Stage:** Live cover-art colors and music wave on the bar, detachable floating mini player with synced lyrics, and **Lucent Stage** (full-screen or behind-desktop-icons wallpaper mode) with music video playback, timed lyrics, a movable/stretchable glass clock, and queue list.
-- **70 built-in widgets:** Search, Calendar (with one-click **Join** buttons for online meetings), Day Timeline, Clock & World Clocks, Weather, Prayer Times, Todos, Quick Notes, Pomodoro (with auto Do Not Disturb during focus rounds), Stopwatch, Clipboard History (plain-text entries, live search filter, hover URL quick-open), File Shelf, App Folders, **Divider** and **Spacer** layout widgets, Virtual Desktops, Gaming Hub, Trending, System stats (CPU, RAM, GPU, temperature, network, per-drive Free Storage with low-space warnings), Volume, Microphone, Brightness, Wi-Fi (with signal percentages), Bluetooth & Device Batteries (with connected battery percentages), Notifications, AI Chat, AI Usage, Revenue/Social/Developer tiles, and more.
+- **71 built-in widgets:** Search, Calendar (with one-click **Join** buttons for online meetings), Day Timeline, Clock & World Clocks, Weather, Prayer Times, Todos, Quick Notes, Pomodoro (with auto Do Not Disturb during focus rounds), Stopwatch, Clipboard History (plain-text entries, live search filter, hover URL quick-open), File Shelf, App Folders, **Divider**, **Spacer**, and **Custom Command** widgets, Virtual Desktops, Gaming Hub, Trending, System stats (CPU, RAM, GPU, temperature, network, per-drive Free Storage with low-space warnings), Volume (with per-app audio output selector), Microphone, Brightness (animated filling tile, wheel step & monitor renaming), Wi-Fi (with signal percentages & dBm), Bluetooth & Device Batteries (with connected battery percentages), Notifications, AI Chat, AI Usage, Revenue/Social/Developer tiles, and more.
 - **Power & quick controls:** Start menu with custom tiles, quick switches (Wi-Fi, Bluetooth, Hotspot, Do Not Disturb, Eco mode, Clear mode), and a Power menu with Lock, Sleep, Restart, Shut down, **scheduled shutdown/restart timers (15 min, 30 min, 1 hr)**, 5-minute and 1-minute toast warnings, and live countdown cancellation.
 - **Customization:** Thirteen glass, stone, and solid themes, custom bar colors or gradients, six icon styles, custom image/GIF Start button and app icons, adaptive contrast over bright backdrops, and right-to-left layout support across 17 languages.
 - **Games & efficiency:** Hides behind fullscreen apps and games (keeping secondary monitors visible when enabled), trims memory while gaming, supports Eco mode, and skips GPU work when the desktop is idle.
 - **Dictation (optional, off by default):** Global hotkey voice-to-text using your own local (e.g., Ollama/Whisper) or configured transcription endpoint.
 
 ![The themes of Lucent Obsidian](docs/themes.jpg)
+
+### Built-In AI Theme Wallpapers
+
+Six 16:9 progressive JPEG wallpapers (`0.39 MB` total) ship in `$INSTDIR\wallpapers\` and appear in **Settings > Wallpaper > Built-In AI Theme Wallpapers**:
+
+| Liquid Glass | Obsidian | Cobalt |
+| :---: | :---: | :---: |
+| ![Liquid Glass wallpaper](crates/lucent-app/assets/wallpapers/01-liquid-glass.jpg) | ![Obsidian wallpaper](crates/lucent-app/assets/wallpapers/02-obsidian.jpg) | ![Cobalt wallpaper](crates/lucent-app/assets/wallpapers/03-cobalt.jpg) |
+
+| Purple | Teal | Frost |
+| :---: | :---: | :---: |
+| ![Purple wallpaper](crates/lucent-app/assets/wallpapers/04-purple.jpg) | ![Teal wallpaper](crates/lucent-app/assets/wallpapers/05-teal.jpg) | ![Frost wallpaper](crates/lucent-app/assets/wallpapers/06-frost.jpg) |
+
+### Recent Releases Breakdown
+
+| Release | Date | Highlights | CI Tests |
+| --- | --- | --- | --- |
+| **[v3.0.49](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.49)** *(Latest)* | 2026-12-30 | Zero-flash native taskbar cloak (`WS_EX_LAYERED` + `LWA_ALPHA = 0`) and `EVENT_OBJECT_SHOW` sentinel hook with crash-safe `taskbar_state.json` recovery | 819 passed, 0 failed |
+| **[v3.0.48](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.48)** | 2026-12-29 | Ported upstream **v3.0.36** (`bf62133`): animated Brightness tile & wheel step, per-app audio output selector (#313), dual-GPU glass auto-restart (#336), preview hover dismissal (#332/#335), maximized open-size fix, GitHub heatmap fill (#276), ChatGPT plan casing | 816 passed, 0 failed |
+| **[v3.0.47](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.47)** | 2026-12-29 | Hide Apps from Start/Search (#330), Hide Overflow Tray Icons (#265), Hidden Apps & Tray Icons manager, Custom Bar Text Color (#48) | 807 passed, 0 failed |
+| **[v3.0.46](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.46)** | 2026-12-29 | 6 bundled AI-generated 16:9 theme wallpapers installed to `$INSTDIR\wallpapers\` | 806 passed, 0 failed |
+| **[v3.0.45](https://github.com/Cerbie77/Lucent-Obsidian/releases/tag/v3.0.45)** | 2026-12-29 | Update toast delivery fix (`about_to_wait()` flush), 15-min polling, `30s` to `300s` error backoff, beta channel immediate re-check | 806 passed, 0 failed |
+
+> **Upstream sync status:** Includes upstream fixes and features from [Ayoub-Yone/Lucent-Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian) through **`v3.0.36` (`bf62133`)**. Upstream `3.0.35` (`e845d8b`, requires `win32/like.rs`) was skipped because that feature is not in this fork. Five upstream PRs are open and clean (`#340`–`#344`).
 
 ## All Improvements & Fixes in This Fork (`v3.0.49`)
 
@@ -149,7 +173,8 @@ Unsigned Windows installers are occasionally flagged by heuristics. These are th
 | API | Why |
 |---|---|
 | DXGI desktop duplication, `WDA_EXCLUDEFROMCAPTURE` | Live glass refracts what is behind the bar. Frames stay in memory and are never saved or sent. |
-| `SetWinEventHook` | Detects foreground changes to hide the bar in front of fullscreen games and apps. |
+| `SetWinEventHook` | Detects foreground changes to hide the bar in front of fullscreen games and apps, and watches `EVENT_OBJECT_SHOW` to re-hide/cloak Explorer's taskbar instantly when `Completely Hidden` is active. |
+| `SetLayeredWindowAttributes` (`WS_EX_LAYERED`) | Applies an invisible, click-through alpha-0 cloak to Explorer's taskbar while `Completely Hidden` is active (preventing 1-frame flashes); cleanly restored on exit, mode switch, `Ctrl + Alt + Shift + R`, or crash repair. |
 | `SetWindowsHookEx` (mouse, keyboard) | Drives the minimize animation, Windows key handling, and Alt+Tab. Keys are never recorded. |
 | `SendInput` | Pastes clipboard items and sends media or Windows keys. |
 | `AddClipboardFormatListener` | Powers clipboard history. Copies marked private by password managers are ignored. |
@@ -166,7 +191,7 @@ Fork support: [Cerbie77/Lucent-Obsidian](https://github.com/Cerbie77/Lucent-Obsi
 
 Code in Lucent Obsidian came from these contributors:
 
-[Ayoub-Yone](https://github.com/Ayoub-Yone) · [levox00](https://github.com/levox00) · [Torfiy](https://github.com/Torfiy) · [74benet](https://github.com/74benet) · [xzcrpw](https://github.com/xzcrpw) · [Rutra09](https://github.com/Rutra09) · [gomeslxy](https://github.com/gomeslxy) · [QJChen-CN](https://github.com/QJChen-CN) · [enwying](https://github.com/enwying)
+[Ayoub-Yone](https://github.com/Ayoub-Yone) · [levox00](https://github.com/levox00) · [Torfiy](https://github.com/Torfiy) · [74benet](https://github.com/74benet) · [xzcrpw](https://github.com/xzcrpw) · [Rutra09](https://github.com/Rutra09) · [gomeslxy](https://github.com/gomeslxy) · [QJChen-CN](https://github.com/QJChen-CN) · [enwying](https://github.com/enwying) · [Jr](https://github.com/g8x0) · [xiumao0](https://github.com/xiumao0) · [Melvyn John Paleguin](https://github.com/MelvynPals) · [TK.Abyss](https://github.com/TokyoTF)
 
 Thanks to **[Ayoub-Yone](https://github.com/Ayoub-Yone)** and everyone who reported bugs and tested fixes upstream:
 
