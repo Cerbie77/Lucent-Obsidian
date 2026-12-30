@@ -879,6 +879,8 @@ struct Bar {
     stone: Option<String>,
     /// Active touch position (physical px) for touch-tap and touch-scroll on the bar (#238).
     touch_pos: Option<(f64, f64)>,
+    /// Last per-shape window clip applied on touch-capable displays when resting without hover (#238).
+    touch_clip: Option<Vec<RECT>>,
 }
 
 impl Drop for Bar {
@@ -981,6 +983,7 @@ impl Bar {
         let (w, h) = ((client.right - client.left) as u32, (client.bottom - client.top) as u32);
         // Only the strip takes the pointer: a tap elsewhere right after one on the bar still reaches the app under it.
         overlay::clip(self.hwnd, w as i32, self.strip_top(), h as i32);
+        self.touch_clip = None;
         self.renderer.resize_in(w, h, self.squeeze, (self.base.bottom - self.base.top) as u32, self.strip_top());
         self.dock.set_window(w as f32 / self.sx() as f32, h as f32 / self.scale as f32);
     }
@@ -1008,8 +1011,47 @@ impl Bar {
         let rects: Vec<RECT> = std::iter::once(pill).chain(popups.iter().copied()).chain(card.iter().copied()).map(|r| Self::rect_of(self.to_screen(r))).collect();
         *self.shared.shape.lock() = Shape { pill: self.to_screen(pill), radius: radius * s, popups: popups.into_iter().map(|m| self.to_screen(m)).collect(), card: card.into_iter().map(|m| self.to_screen(m)).collect() };
         let hold = self.dock.holds();
-        watch.update(index, |d| (d.rects, d.hold, d.window, d.scale) = (rects, hold, self.window_rect, self.scale));
-        let interactive = self.visible() && (self.dock.holds_pointer() || self.dock.interactive_at(self.cursor_local()));
+        watch.update(index, |d| (d.rects, d.hold, d.window, d.scale) = (rects.clone(), hold, self.window_rect, self.scale));
+        let pointer_on_bar = self.visible() && (self.dock.holds_pointer() || self.dock.interactive_at(self.cursor_local()));
+        // On touch-capable displays, a finger tap arrives with no prior hover: clipping the window region to the
+        // exact pill and open popups while dropping WS_EX_TRANSPARENT lets the first tap hit the dock directly
+        // while keeping every transparent pixel outside the dock click-through. Non-touch PCs are untouched (#238).
+        let touch_first_tap = self.visible() && !pointer_on_bar && overlay::has_touch_digitizer();
+        let interactive = if touch_first_tap {
+            let native_top = self.native_rect().top;
+            let client = self.client_rect(self.window.inner_size());
+            let strip_w = client.right - client.left;
+            let strip_top = self.strip_top();
+            let strip_bottom = strip_top + (client.bottom - client.top);
+            let pad = (4.0 * self.scale).round() as i32;
+            let shapes: Vec<RECT> = rects
+                .iter()
+                .filter_map(|r| {
+                    let c = RECT {
+                        left: (r.left - self.window_rect.left - pad).clamp(0, strip_w),
+                        top: (r.top - native_top - pad).clamp(strip_top, strip_bottom),
+                        right: (r.right - self.window_rect.left + pad).clamp(0, strip_w),
+                        bottom: (r.bottom - native_top + pad).clamp(strip_top, strip_bottom),
+                    };
+                    (c.right > c.left && c.bottom > c.top).then_some(c)
+                })
+                .collect();
+            if !shapes.is_empty() {
+                if self.touch_clip.as_deref() != Some(&shapes) {
+                    overlay::clip_shapes(self.hwnd, &shapes, (radius * s).round() as i32 + pad);
+                    self.touch_clip = Some(shapes);
+                }
+                true
+            } else {
+                false
+            }
+        } else {
+            if self.touch_clip.take().is_some() {
+                let client = self.client_rect(self.window.inner_size());
+                overlay::clip(self.hwnd, client.right - client.left, self.strip_top(), client.bottom - client.top);
+            }
+            pointer_on_bar
+        };
         if interactive != self.interactive || overlay::is_click_through(self.hwnd) == interactive {
             self.interactive = interactive;
             overlay::set_click_through(self.hwnd, !interactive);
@@ -2292,6 +2334,7 @@ impl App {
             last_scene: None,
             stone: None,
             touch_pos: None,
+            touch_clip: None,
             refused: None,
         };
         bar.dock.set_layout(self.layout_of(&bar.monitor));
@@ -5999,6 +6042,15 @@ impl ApplicationHandler<UserEvent> for App {
                         let s = bar.scale as f32;
                         let cmd = bar.dock.pointer_up(Button::Left, p, bar.renderer.text(), s);
                         self.command(i, cmd, event_loop);
+                        // Drop hover after a finished tap when no popup stays open so icon magnification
+                        // settles and touch-region clipping restores click-through outside the pill (#238).
+                        if let Some(bar) = self.bars.get_mut(i) {
+                            if !bar.dock.holds() {
+                                bar.cursor = (bar.window_rect.left - 1_000, bar.window_rect.top - 1_000);
+                                let off = bar.cursor_local();
+                                bar.dock.pointer_move(off);
+                            }
+                        }
                     }
                 }
                 if let Some(bar) = self.bars.get_mut(i) {
