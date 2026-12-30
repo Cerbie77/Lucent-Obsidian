@@ -1583,6 +1583,14 @@ fn build() -> Table {
             fmt: |lang, v| format::percent(lang, v),
         },
     );
+    b.row(
+        Label::Bi("Débordement des icônes d'app", "When App Icons Overflow"),
+        None,
+        seg(&["scroll", "shrink"], |s| s.app_overflow.clone(), |s, v| s.app_overflow = v.into(), |l, v| match v {
+            "shrink" => lucent_core::i18n::bi(l, "Réduire pour tout afficher", "Shrink Icons to Fit").into(),
+            _ => lucent_core::i18n::bi(l, "Faire défiler (barre de défilement)", "Scroll (Scrollbar)").into(),
+        }),
+    );
     b.row(K("settings.lockBarSize"), Some("settings.lockBarSizeHint"), toggle!(lock_bar_size));
     b.sub = 0;
     b.sec(K("settings.barColor"), Some("settings.barColorDesc"));
