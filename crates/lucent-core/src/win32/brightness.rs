@@ -21,7 +21,8 @@ use windows::Win32::Devices::Display::{
     DestroyPhysicalMonitors, GetMonitorBrightness, GetNumberOfPhysicalMonitorsFromHMONITOR, GetPhysicalMonitorsFromHMONITOR, PHYSICAL_MONITOR,
     SetMonitorBrightness,
 };
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SC_MONITORPOWER, SendNotifyMessageW, WM_SYSCOMMAND};
 use windows::Win32::Graphics::Gdi::{DISPLAY_DEVICEW, EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoSetProxyBlanket, CoUninitialize, EOAC_NONE,
@@ -441,6 +442,31 @@ pub fn set(id: &str, percent: u32) -> Result<Display, String> {
     if id == "internal" { internal_write(percent) } else { ddc_set(id, percent) }
 }
 
+/// `WM_SYSCOMMAND` / `SC_MONITORPOWER` parameter: `2` turns displays off (standby), `-1` wakes them.
+pub fn monitor_power_lparam(off: bool) -> isize {
+    if off { 2 } else { -1 }
+}
+
+/// Turn all connected monitors off (DPMS standby) without locking or sleeping the PC (#318).
+/// Delays briefly on a detached thread so the triggering mouse-up does not wake them immediately.
+pub fn turn_screens_off() -> Result<(), String> {
+    std::thread::Builder::new()
+        .name("lucent-screen-off".into())
+        .spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            unsafe {
+                let _ = SendNotifyMessageW(
+                    HWND_BROADCAST,
+                    WM_SYSCOMMAND,
+                    WPARAM(SC_MONITORPOWER as usize),
+                    LPARAM(monitor_power_lparam(true)),
+                );
+            }
+        })
+        .map_err(|e| format!("failed to spawn screen-off thread: {e}"))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -458,6 +484,8 @@ mod tests {
         for p in [0, 1, 33, 50, 99, 100] {
             assert_eq!(to_percent(0, from_percent(0, 255, p), 255), p);
         }
+        assert_eq!(monitor_power_lparam(true), 2);
+        assert_eq!(monitor_power_lparam(false), -1);
     }
 
     /// Real displays on this machine. Writes each display's *current* value back (no visible

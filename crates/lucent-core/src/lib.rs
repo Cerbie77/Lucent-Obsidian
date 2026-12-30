@@ -14,6 +14,7 @@ pub mod graphics;
 pub mod host;
 pub mod i18n;
 pub mod lru;
+pub mod mcp;
 pub mod perf;
 pub mod plugins;
 pub mod pool;

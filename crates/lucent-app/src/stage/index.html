@@ -315,8 +315,9 @@ function showLine(i) {
   if (old && again && words.map(w => w.word).join() === old.dataset.words) old.remove();
   else if (old) slide(old, [{}, { opacity: 0, offset: .75 }, { opacity: 0, transform: "translateY(-10vh)", filter: "blur(5px)" }], old.matches(".calm") ? 1000 : 620, "cubic-bezier(.3, 0, .2, 1)").onfinish = () => old.remove();
   if (!words.length) return;
+  const activeMood = chosenMood();
   const n = lines[i][1].length, box = verse = document.createElement("div");
-  box.className = "verse " + (slow.matches ? "" : mood); box.dir = "auto"; box.dataset.words = words.map(w => w.word).join();
+  box.className = "verse " + (slow.matches ? "" : activeMood); box.dir = "auto"; box.dataset.words = words.map(w => w.word).join();
   box.style.fontSize = n < 34 ? "" : n < 60 ? "7.200vh" : "5.600vh";
   box.append(...words.flatMap(w => { w.el = document.createElement("span"); w.el.textContent = w.word;
     if (w.rest?.length) {
@@ -333,7 +334,7 @@ function showLine(i) {
     const x = (w.el.offsetLeft + w.el.offsetWidth / 2 - mid) / mid;
     w.el.style.setProperty("--r", (x * 6).toFixed(2) + "deg");
     w.el.style.setProperty("--y", (x * x * 3).toFixed(2) + "vh");
-    if (mood !== "festive") continue;
+    if (activeMood !== "festive") continue;
     const any = most => (Math.random() * 2 - 1) * most, side = words.indexOf(w) % 2 ? 1 : -1; // one leans left, the next right
     const lots = { r: side * (1.5 + Math.random() * 4) + "deg", y: any(1) + "vh", dx: any(1.1) + "em", dy: any(.9) + "em", spin: any(32) + "deg", big: .95 + Math.random() * .14 };
     for (const k in lots) w.el.style.setProperty("--" + k, lots[k]);
@@ -347,8 +348,9 @@ function frame() {
   const ms = position();
   let i = starts.findLastIndex(at => at <= ms);
   if (i !== line) showLine(i);
+  const activeMood = chosenMood();
   sung.forEach((w, n) => {
-    w.el.classList.toggle("on", w.at - (mood === "calm" ? 200 : RISE) <= ms); // a slow fade starts earlier
+    w.el.classList.toggle("on", w.at - (activeMood === "calm" ? 200 : RISE) <= ms); // a slow fade starts earlier
     w.el.classList.toggle("soon", w.at - SOON <= ms && (!n || sung[n - 1].at - RISE <= ms)); // one at a time
   });
   if (S.durationMs && !$("seek").matches(":active")) {
@@ -717,8 +719,13 @@ const IOS = "iOS", INTER = "Inter", OWN = { clock: GLASS, words: IOS };
 if (!pref("clock:lens")) { localStorage.removeItem("font:clock"); localStorage.setItem("clock:lens", "1"); }
 // From JS: a stylesheet in the page would hold its first picture back when offline.
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@500;600&display=swap" }));
+const WAYS = ["auto", "spring", "smooth", "calm", "festive"];
+function chosenMood() {
+  const w = pref("words:way", "auto");
+  return w === "auto" || !WAYS.includes(w) ? mood : w === "spring" ? "" : w;
+}
 function fonts() {
-  $("fonts").replaceChildren(...["clock", "words"].map(k => {
+  const sets = ["clock", "words"].map(k => {
     const now = pref("font:" + k, OWN[k]), f = document.createElement("fieldset"), l = document.createElement("legend");
     document.documentElement.style.setProperty("--" + k, `"${FONTS.includes(now) ? now : k === "clock" ? INTER : FONTS[1]}"`);
     const all = k === "clock" ? [GLASS, INTER, ...FONTS] : [IOS, ...FONTS];
@@ -731,10 +738,21 @@ function fonts() {
       f.append(b);
     }
     return f;
-  }));
+  });
+  // Word appearance animation selector (2f3ef74).
+  const wf = document.createElement("fieldset"), wl = document.createElement("legend"), curWay = pref("words:way", "auto");
+  wl.textContent = T.appear || "How the words appear"; wf.append(wl);
+  for (const w of WAYS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = T.ways?.[w] || w; b.ariaPressed = w === curWay;
+    b.onclick = () => { localStorage.setItem("words:way", w); fonts(); if (line >= 0) showLine(line, true); [...$("fonts").querySelectorAll("fieldset")][2].children[WAYS.indexOf(w) + 1].focus(); };
+    wf.append(b);
+  }
+  sets.push(wf);
+  $("fonts").replaceChildren(...sets);
 }
 addEventListener("storage", e => {
-  if (e.key?.startsWith("font:")) fonts();
+  if (e.key?.startsWith("font:") || e.key === "words:way") { fonts(); if (e.key === "words:way" && line >= 0) showLine(line, true); }
   if (e.key === "clock:at") moved();
   if (e.key === "clock:size") stretch(...(e.newValue ? e.newValue.split(",").map(n => Number(n) || 1) : [1, 1]));
 });

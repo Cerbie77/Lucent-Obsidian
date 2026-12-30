@@ -248,6 +248,7 @@ fn tray_size_text(lang: Lang, which: usize) -> &'static str {
         Lang::Uk => ["Розмір прихованих іконок", "Малий", "Середній", "Великий"],
         Lang::Ko => ["숨겨진 아이콘 크기", "작게", "보통", "크게"],
         Lang::Zh => ["隐藏图标大小", "小", "中", "大"],
+        Lang::ZhTw => ["隱藏圖示大小", "小", "中", "大"],
         Lang::Nl => ["Grootte verborgen pictogrammen", "Klein", "Normaal", "Groot"],
         Lang::Fa => ["اندازهٔ آیکون‌های مخفی", "کوچک", "متوسط", "بزرگ"],
         Lang::Pl => ["Rozmiar ukrytych ikon", "Mały", "Średni", "Duży"],
@@ -271,6 +272,7 @@ fn screens_text(lang: Lang, which: usize) -> &'static str {
         Lang::Uk => ["Панелі за екранами", "Окрема панель на кожному екрані", "Усі панелі", "Екран"],
         Lang::Ko => ["화면별 바", "화면마다 다른 바", "모든 바", "화면"],
         Lang::Zh => ["每个屏幕的栏", "每个屏幕使用不同的栏", "所有栏", "屏幕"],
+        Lang::ZhTw => ["每個螢幕的欄", "每個螢幕使用不同的欄", "所有欄", "螢幕"],
         Lang::Nl => ["Balken per scherm", "Een andere balk op elk scherm", "Alle balken", "Scherm"],
         Lang::Fa => ["نوار برای هر صفحه", "نواری متفاوت روی هر صفحه", "همهٔ نوارها", "صفحه"],
         Lang::Pl => ["Paski na ekran", "Inny pasek na każdym ekranie", "Wszystkie paski", "Ekran"],
@@ -296,6 +298,7 @@ fn discord_label(lang: Lang) -> &'static str {
         Lang::Uk => "Discord · усі шпалери з відео",
         Lang::Ko => "Discord · 영상 속 모든 배경화면",
         Lang::Zh => "Discord · 视频中的所有壁纸",
+        Lang::ZhTw => "Discord · 影片中的所有桌布",
         Lang::Nl => "Discord · alle achtergronden uit de video",
         Lang::Fa => "دیسکورد · همهٔ تصاویر پس‌زمینهٔ ویدیو",
         Lang::Pl => "Discord · wszystkie tapety z filmu",
@@ -772,7 +775,7 @@ fn pct(lang: Lang, v: f64) -> String {
     format::percent(lang, v * 100.0)
 }
 
-const LANG_CODES: [&str; 17] = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "uk", "ko", "zh", "nl", "fa", "pl", "he"];
+const LANG_CODES: [&str; 18] = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "uk", "ko", "zh", "zh-TW", "nl", "fa", "pl", "he"];
 
 /// Each language in its own name (`LANGUAGES` in translations.ts).
 fn lang_name(code: &str) -> &'static str {
@@ -790,6 +793,7 @@ fn lang_name(code: &str) -> &'static str {
         "uk" => "Українська",
         "ko" => "한국어",
         "zh" => "简体中文",
+        "zh-TW" => "繁體中文",
         "nl" => "Nederlands",
         "fa" => "فارسی",
         "pl" => "Polski",
@@ -1496,6 +1500,11 @@ fn build() -> Table {
     b.row(K("settings.adminKeys"), Some("settings.adminKeysHint"), toggle!(admin_keys)).show = |s| s.alt_tab || s.win_key_menu;
     b.row(K("settings.searchHotkey"), Some("settings.searchHotkeyHint"), toggle!(search_hotkey));
     b.row(
+        Label::Bi("Spotlight au centre de l'écran (Alt+Espace)", "Center-Screen Spotlight Search (Alt+Space)"),
+        None,
+        toggle!(spotlight_search),
+    );
+    b.row(
         Label::Bi("Raccourci pour masquer/afficher la barre", "Toggle Bar Visibility Hotkey"),
         None,
         seg(&["off", "ctrl-alt-h", "ctrl-alt-b", "f9"], |s| s.bar_hotkey.clone(), |s, v| s.bar_hotkey = v.into(), |l, v| match v {
@@ -2165,6 +2174,10 @@ fn build() -> Table {
     b.sec(Label::Bi("Extensions et dispositions", "Plugins & Workspace Layouts"), None);
     b.row(Label::Bi("Extensions widgets locales", "Local Widget Plugins"), None, Ctl::Actions(&[(Label::Bi("Ouvrir le dossier…", "Open Plugins Folder…"), Cmd::OpenPlugins)]));
     b.row(Label::Bi("Disposition des fenêtres", "Window Workspace Layout"), None, Ctl::Actions(&[(Label::Bi("Enregistrer", "Save Layout"), Cmd::SaveWorkspace), (Label::Bi("Restaurer", "Restore Layout"), Cmd::RestoreWorkspace)]));
+    b.sec(Label::Bi("Serveur MCP local (agents IA)", "Local MCP Server (AI Agents)"), None);
+    b.row(Label::Bi("Activer le serveur MCP (127.0.0.1 uniquement)", "Enable Local MCP Server (127.0.0.1 Only)"), None, toggle!(mcp_enabled));
+    b.row(Label::Bi("Port MCP", "MCP Port"), None, Ctl::Text(number!("37421", 1024, 65535, u16, mcp_port))).show = |s| s.mcp_enabled;
+    b.row(Label::Bi("État MCP", "MCP Status"), None, Ctl::Info(|_| lucent_core::mcp::status_line(), None)).show = |s| s.mcp_enabled;
     b.sec(K("settings.data"), None);
     b.row(K("settings.pollMinutes"), None, Ctl::Text(number!("5", 1, 120, u32, providers.poll_minutes)));
     b.row(K("settings.storage"), Some("settings.storageHint"), Ctl::Info(|_| data_dir(), Some((K("report.open"), Cmd::DataFolder))));

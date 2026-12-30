@@ -42,16 +42,21 @@ pub enum Act {
     VolumeStep(i32),
     Mute(bool),
     AudioDevice(String),
+    SpatialAudio(String),
     AppVolume(u32, u32),
     AppOutput(u32, String),
     AppMute(u32, bool),
     Media(MediaCommand),
+    /// Toggle like on the playing song via the player's shortcut (#67676e2).
+    LikeSong,
     Seek(i64),
     Brightness(String, u32),
     /// Every display: a level, or (true) a step up or down.
     BrightnessAll(i32, bool),
     /// Name a display (its id); an empty name brings the default label back.
     BrightnessName(String, String),
+    /// Put all monitors into standby (`SC_MONITORPOWER`, #318).
+    ScreensOff,
     Radio(&'static str, bool),
     Hotspot(bool),
     KeyboardLayout(i64),
@@ -724,6 +729,7 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
         Act::VolumeStep(d) => report("volume", audio::step(d).map(drop)),
         Act::Mute(m) => report("mute", audio::set_mute(Some(m)).map(drop)),
         Act::AudioDevice(id) => report("output device", audio::set_default_device(id).map(drop)),
+        Act::SpatialAudio(id) => report("spatial audio", audio::set_spatial_audio(id).map(drop)),
         Act::AppVolume(pid, v) => match audio::set_app_volume(pid, v) {
             Ok(l) => emit("mixer", value(&l)),
             Err(e) => report("app volume", Err(e)),
@@ -737,6 +743,12 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             Err(e) => report("app mute", Err(e)),
         },
         Act::Media(c) => report("media", media_smtc::send(c)),
+        Act::LikeSong => report(
+            "like",
+            lucent_core::providers::queue::like_shortcut(&media_smtc::latest())
+                .ok_or_else(|| "this player has no like shortcut".to_string())
+                .and_then(|keys| desktops::press(&keys)),
+        ),
         Act::Seek(ms) => report("seek", media_smtc::seek(ms)),
         Act::Brightness(id, p) => {
             report("brightness", brightness::set(&id, p).map(drop));
@@ -750,6 +762,7 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
             poller.now(Need::Brightness);
         }
         Act::BrightnessName(id, name) => edit_settings(host, |s| s.set_brightness_name(&id, &name)),
+        Act::ScreensOff => report("screens off", brightness::turn_screens_off()),
         Act::MicMute(m) => match microphone::set_mute(m) {
             Ok(s) => emit("mic", value(&s)),
             Err(e) => report("microphone", Err(e)),

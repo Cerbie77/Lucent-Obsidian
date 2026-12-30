@@ -61,6 +61,7 @@ mod panel;
 mod picker;
 mod presets;
 mod settings;
+mod spotlight;
 mod wizard;
 mod shell;
 mod stage;
@@ -101,7 +102,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE, V
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key as WKey, ModifiersState, NamedKey};
 use winit::monitor::MonitorHandle;
@@ -876,6 +877,8 @@ struct Bar {
     last_scene: Option<SceneKey>,
     /// Theme whose stone is in the Start picture's texture (None: the user's picture, or none).
     stone: Option<String>,
+    /// Active touch position (physical px) for touch-tap and touch-scroll on the bar (#238).
+    touch_pos: Option<(f64, f64)>,
 }
 
 impl Drop for Bar {
@@ -1557,6 +1560,8 @@ struct App {
     tray_preview: bool,
     /// The Setup Wizard while it is open.
     wizard: Option<wizard::Wizard>,
+    /// Center-screen floating Glass Spotlight Search (#293).
+    spotlight: Option<spotlight::Spotlight>,
     /// Alerts already fired, AI burn samples, last revenue; when the next prayer alert and calendar window are due.
     automations: automations::Automations,
     prayer_due: Option<Instant>,
@@ -2286,6 +2291,7 @@ impl App {
             new_backdrop: false,
             last_scene: None,
             stone: None,
+            touch_pos: None,
             refused: None,
         };
         bar.dock.set_layout(self.layout_of(&bar.monitor));
@@ -2464,9 +2470,14 @@ impl App {
         self.switch_to(pick);
     }
 
-    /// A minimized window comes back out of its dock icon, like a click on it.
-    fn switch_to(&self, hwnd: Option<i64>) {
-        let Some(hwnd) = hwnd else { return };
+    /// A minimized window comes back out of its dock icon, like a click on it; a Snap Group restores/focuses all members (#321).
+    fn switch_to(&self, pick: Option<Vec<i64>>) {
+        let Some(hwnds) = pick else { return };
+        if hwnds.len() >= 2 {
+            switcher::switch_to_group(hwnds);
+            return;
+        }
+        let Some(&hwnd) = hwnds.first() else { return };
         let icon = self.bars.first().filter(|_| self.settings.macos_window_animation).and_then(|b| b.icon_of(hwnd));
         switcher::switch_to(hwnd, icon);
     }
@@ -2563,8 +2574,22 @@ impl App {
         bar_index_for_point(&rects, (pt.x, pt.y))
     }
 
-    /// Opt-in Alt+Space hotkey (`searchHotkey`): toggles Lucent search on the screen under the cursor.
-    fn on_search_hotkey(&mut self) {
+    /// Opt-in Alt+Space hotkey (`searchHotkey`): toggles Spotlight (when enabled) or dock search on the screen under the cursor.
+    fn on_search_hotkey(&mut self, event_loop: &ActiveEventLoop) {
+        if self.settings.spotlight_search {
+            if self.spotlight.take().is_some() {
+                return;
+            }
+            let idx = self.bar_under_cursor();
+            let Some(bar) = self.bars.get(idx) else { return };
+            let Some((work, _)) = overlay::areas(hmonitor(&bar.monitor)) else { return };
+            let (scale, exclude) = (bar.scale, self.panels_excluded());
+            match spotlight::Spotlight::new(event_loop, &mut self.gpus, work, scale, self.lang, exclude) {
+                Ok(sp) => self.spotlight = Some(sp),
+                Err(e) => eprintln!("lucent-obsidian: spotlight: {e}"),
+            }
+            return;
+        }
         let open: Vec<usize> = (0..self.bars.len()).filter(|&i| self.bars[i].dock.search_open()).collect();
         if open.is_empty() {
             let idx = self.bar_under_cursor();
@@ -2584,6 +2609,36 @@ impl App {
             bar.dock.toggle_search();
             bar.sync_hit(i, &self.watch);
             bar.redraw();
+        }
+    }
+
+    fn spotlight_event(&mut self, event: WindowEvent) {
+        let Some(sp) = self.spotlight.as_mut() else { return };
+        if matches!(event, WindowEvent::RedrawRequested) {
+            let Some(bar) = self.bars.first() else { return };
+            let style = panel::Style { settings: &self.settings, theme: &bar.dock.theme, size: &bar.dock.size, lang: self.lang };
+            let (close, act) = sp.draw(&style, &bar.dock.widgets.data);
+            if let Some(a) = act {
+                self.runner.send(a);
+            }
+            if close {
+                self.spotlight = None;
+            }
+            return;
+        }
+        if let WindowEvent::ModifiersChanged(m) = &event {
+            self.mods = m.state();
+        }
+        let key = match &event {
+            WindowEvent::KeyboardInput { event: ke, .. } if ke.state == ElementState::Pressed => key_in(ke, self.mods),
+            _ => None,
+        };
+        let (close, act, _) = sp.window_event(event, key, self.lang);
+        if let Some(a) = act {
+            self.runner.send(a);
+        }
+        if close {
+            self.spotlight = None;
         }
     }
 
@@ -2734,6 +2789,7 @@ impl App {
         lucent_core::win32::dock::set_gaming(false);
         // The taskbar and the work areas come back before anything else can go wrong.
         self.taskbar = None;
+        lucent_core::mcp::stop();
         lucent_core::win32::desktop_icons::set_double_click_enabled(false);
         sentinel::stop();
         event_loop.exit();
@@ -3244,6 +3300,7 @@ impl App {
             .chain(self.picker.as_mut().map(|p| &mut p.panel))
             .chain(self.settings_panel.as_mut().map(|p| &mut p.panel))
             .chain(self.wizard.as_mut().map(|w| &mut w.panel))
+            .chain(self.spotlight.as_mut().map(|s| &mut s.panel))
     }
 
     /// Panels hide from screen capture only while live glass captures the desktop (it must not refract them).
@@ -4204,6 +4261,7 @@ impl App {
     /// already): every dock, panel and service follows at once, nothing restarts.
     fn apply_settings(&mut self, event_loop: &ActiveEventLoop, mut new: Settings, mut save: bool) {
         apps_enum::set_separate_browser_profiles(new.separate_browser_profiles);
+        lucent_core::mcp::sync(&self.host, new.mcp_enabled, new.mcp_port);
         lucent_core::win32::dock::set_game_lists(&new.game_include_exes, &new.game_exclude_exes);
         if self.gaming.is_some() {
             api_poller::set_paused(new.game_pause_polling);
@@ -5122,7 +5180,7 @@ impl ApplicationHandler<UserEvent> for App {
                 switcher::note_foreground();
                 self.watch.poke();
             }
-            UserEvent::Shell(shell::Event::SearchHotkey) => self.on_search_hotkey(),
+            UserEvent::Shell(shell::Event::SearchHotkey) => self.on_search_hotkey(event_loop),
             UserEvent::Shell(shell::Event::BarHotkey) => {
                 let mut s = self.settings.clone();
                 s.toggle_bar();
@@ -5655,6 +5713,9 @@ impl ApplicationHandler<UserEvent> for App {
         if self.wizard.as_ref().is_some_and(|w| w.panel.window.id() == id) {
             return self.wizard_event(event_loop, event);
         }
+        if self.spotlight.as_ref().is_some_and(|s| s.panel.window.id() == id) {
+            return self.spotlight_event(event);
+        }
         let Some(i) = self.bar_of(id) else { return };
         match event {
             // Graceful `taskkill` (WM_CLOSE) or Alt+F4: restore and quit.
@@ -5900,6 +5961,43 @@ impl ApplicationHandler<UserEvent> for App {
                                 let _ = proxy.send_event(UserEvent::JumpList(hwnd, id, groups));
                             });
                         }
+                        self.command(i, cmd, event_loop);
+                    }
+                }
+                if let Some(bar) = self.bars.get_mut(i) {
+                    bar.sync_hit(i, &self.watch);
+                    bar.redraw();
+                }
+            }
+            WindowEvent::Touch(touch) => {
+                let bar = &mut self.bars[i];
+                bar.cursor = (bar.window_rect.left + touch.location.x as i32, bar.native_rect().top + touch.location.y as i32);
+                let p = bar.cursor_local();
+                match touch.phase {
+                    TouchPhase::Started => {
+                        bar.touch_pos = Some((touch.location.x, touch.location.y));
+                        if bar.focused {
+                            overlay::take_foreground(bar.hwnd);
+                        }
+                        bar.dock.pointer_move(p);
+                        bar.dock.pointer_down(Button::Left, p, None);
+                    }
+                    TouchPhase::Moved => {
+                        bar.dock.pointer_move(p);
+                        if let Some((px, py)) = bar.touch_pos {
+                            let dx = panel::touch_scroll_lines(px, touch.location.x, bar.scale);
+                            let dy = panel::touch_scroll_lines(py, touch.location.y, bar.scale);
+                            if dx.abs() > 0.02 || dy.abs() > 0.02 {
+                                bar.dock.wheel(dx, dy);
+                            }
+                        }
+                        bar.touch_pos = Some((touch.location.x, touch.location.y));
+                    }
+                    TouchPhase::Ended | TouchPhase::Cancelled => {
+                        bar.touch_pos = None;
+                        bar.dock.pointer_move(p);
+                        let s = bar.scale as f32;
+                        let cmd = bar.dock.pointer_up(Button::Left, p, bar.renderer.text(), s);
                         self.command(i, cmd, event_loop);
                     }
                 }
@@ -6475,6 +6573,7 @@ fn main() {
     });
     let sink: Sink = Arc::new(ProxySink(Mutex::new(proxy.clone())));
     let host: HostRef = Arc::new(SimpleHost { db, settings: parking_lot::RwLock::new(settings.clone()), sink: sink.clone() });
+    lucent_core::mcp::sync(&host, settings.mcp_enabled, settings.mcp_port);
     // The HTTPS providers and their refreshes run on one current-thread runtime, driven by its own thread.
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
     let rt_handle = rt.handle().clone();
@@ -6570,6 +6669,7 @@ fn main() {
         login_sync,
         tray_preview: false,
         wizard: None,
+        spotlight: None,
         automations,
         prayer_due: None,
         calendar_due: None,

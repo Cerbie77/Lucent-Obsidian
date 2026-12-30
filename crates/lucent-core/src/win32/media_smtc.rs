@@ -41,7 +41,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
 };
 
-use super::liner;
+use super::{liner, netease};
 
 /// How long Liner's renderer gets to acknowledge a transport command before media keys are sent.
 const ACK_TIMEOUT: Duration = Duration::from_millis(250);
@@ -594,22 +594,36 @@ struct Poller {
 }
 
 impl Poller {
-    /// A running Liner that exposes no media session at all: show what its window title says.
+    /// A running Liner or NetEase Cloud Music player that exposes no media session: show what its window title says.
     fn window_only_state(&mut self) -> MediaState {
         // Enumerating windows every second for players that are not running would be wasteful.
         self.idle_polls = self.idle_polls.wrapping_add(1);
         if self.idle_polls % 3 == 1 {
-            self.windowed = liner::window_metadata().filter(|(_, artist)| !artist.is_empty()).map(|(title, artist)| MediaState {
-                available: true,
-                title,
-                artist,
-                status: Status::Unknown.name().to_string(),
-                source_app: "Liner.exe".into(),
-                is_liner: true,
-                can_next: true,
-                can_previous: true,
-                ..Default::default()
-            });
+            self.windowed = liner::window_metadata()
+                .filter(|(_, artist)| !artist.is_empty())
+                .map(|(title, artist)| MediaState {
+                    available: true,
+                    title,
+                    artist,
+                    status: Status::Unknown.name().to_string(),
+                    source_app: "Liner.exe".into(),
+                    is_liner: true,
+                    can_next: true,
+                    can_previous: true,
+                    ..Default::default()
+                })
+                .or_else(|| {
+                    netease::window_metadata().map(|(title, artist)| MediaState {
+                        available: true,
+                        title,
+                        artist,
+                        status: Status::Playing.name().to_string(),
+                        source_app: "cloudmusic.exe".into(),
+                        can_next: true,
+                        can_previous: true,
+                        ..Default::default()
+                    })
+                });
         }
         self.windowed.clone().unwrap_or_default()
     }
@@ -693,6 +707,13 @@ impl Poller {
                 state.title = title;
                 state.artist = artist;
                 state.album = album;
+            }
+        } else if netease::is_netease_aumid(&state.source_app) && state.title.trim().is_empty() {
+            state.can_next = true;
+            state.can_previous = true;
+            if let Some((title, artist)) = netease::window_metadata() {
+                state.title = title;
+                state.artist = artist;
             }
         }
         if !state.title.trim().is_empty() {

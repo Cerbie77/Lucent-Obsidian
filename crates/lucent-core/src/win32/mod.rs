@@ -22,6 +22,7 @@ pub mod genie_funnel;
 pub mod guardian;
 pub mod lights;
 pub mod liner;
+pub mod netease;
 pub mod media_smtc;
 pub mod hidpp;
 pub mod jump_list;

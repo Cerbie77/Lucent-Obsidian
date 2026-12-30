@@ -24,6 +24,7 @@ pub fn locale(lang: Lang) -> &'static str {
         Lang::Uk => "uk-UA",
         Lang::Ko => "ko-KR",
         Lang::Zh => "zh-CN",
+        Lang::ZhTw => "zh-TW",
         Lang::Nl => "nl-NL",
         Lang::Fa => "fa-IR",
         Lang::Pl => "pl-PL",
@@ -92,6 +93,7 @@ fn time_units(lang: Lang) -> (&'static str, &'static str, &'static str, bool) {
         Lang::Ja => ("時間", "分", "秒", false),
         Lang::Ko => ("시간", "분", "초", false),
         Lang::Zh => ("小时", "分", "秒", false),
+        Lang::ZhTw => ("小時", "分", "秒", false),
         _ => ("h", "m", "s", false),
     }
 }
@@ -175,7 +177,7 @@ pub fn money(lang: Lang, v: f64, currency: &str, compact: bool) -> String {
     };
     let neg = if v < 0.0 { "-" } else { "" };
     match lang {
-        Lang::En | Lang::Ja | Lang::Ko | Lang::Zh | Lang::Tr | Lang::Ar | Lang::Fa => format!("{neg}{sym}{body}"),
+        Lang::En | Lang::Ja | Lang::Ko | Lang::Zh | Lang::ZhTw | Lang::Tr | Lang::Ar | Lang::Fa => format!("{neg}{sym}{body}"),
         Lang::Pt | Lang::Nl => format!("{neg}{sym}\u{00A0}{body}"),
         _ => format!("{neg}{body}\u{00A0}{sym}"),
     }
@@ -249,7 +251,7 @@ pub fn hour(lang: Lang, time_format: &str, h: u32) -> String {
 /// `formatMonthYear`, capitalized: "Novembre 2026" / "November 2026".
 pub fn month_year(lang: Lang, y: i32, m: u32) -> String {
     match lang {
-        Lang::Ja | Lang::Zh => format!("{y}年{m}月"),
+        Lang::Ja | Lang::Zh | Lang::ZhTw => format!("{y}年{m}月"),
         Lang::Ko => format!("{y}년 {m}월"),
         _ => {
             let name = month(lang, m);
@@ -265,7 +267,7 @@ pub fn month_day(lang: Lang, d: NaiveDate) -> String {
     let mo = month(lang, d.month());
     match lang {
         Lang::En => format!("{mo} {}", d.day()),
-        Lang::Ja | Lang::Zh => format!("{}月{}日", d.month(), d.day()),
+        Lang::Ja | Lang::Zh | Lang::ZhTw => format!("{}月{}日", d.month(), d.day()),
         Lang::Ko => format!("{}월 {}일", d.month(), d.day()),
         Lang::De => format!("{}. {mo}", d.day()),
         Lang::Es | Lang::Pt => format!("{} de {mo}", d.day()),
@@ -454,7 +456,7 @@ fn ordered(lang: Lang, d: NaiveDate, wd: String, mo: String) -> String {
         Lang::Pt => format!("{wd}, {day} de {mo}"),
         Lang::Ru | Lang::Uk => format!("{wd}, {day} {mo}"),
         Lang::Tr => format!("{day} {mo} {wd}"),
-        Lang::Ja | Lang::Zh => format!("{m}月{day}日{wd}"),
+        Lang::Ja | Lang::Zh | Lang::ZhTw => format!("{m}月{day}日{wd}"),
         Lang::Ko => format!("{m}월 {day}일 {wd}"),
         Lang::Ar => format!("{wd}، {day} {mo}"),
         Lang::He => format!("{wd}, {day} {mo}"),

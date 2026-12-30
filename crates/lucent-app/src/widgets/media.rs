@@ -361,6 +361,11 @@ impl DockWidget for Media {
             hit = true;
         }
         hit |= open_stage(ui, [ui.at(r, pad, 30.0), ty - 15.0, 30.0, 30.0], 14.0, muted);
+        // Like playing song button (when the active player exposes a shortcut, e.g. Spotify / Liner / Apple Music).
+        if !text(m, "title").is_empty() && ui.icon_button([ui.at(r, pad + 32.0, 28.0), ty - 14.0, 28.0, 28.0], '\u{EB51}', 13.5, muted, None) {
+            ui.act(Act::LikeSong);
+            hit = true;
+        }
         // The speaker at the reading end: every app's own volume, in this card.
         if ui.icon_button([ui.at(r, r[2] - pad - 30.0, 30.0), ty - 15.0, 30.0, 30.0], glyph::VOLUME[3], 14.0, muted, None) {
             self.mixer = true;

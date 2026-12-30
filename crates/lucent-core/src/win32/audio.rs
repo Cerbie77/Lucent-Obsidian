@@ -52,6 +52,15 @@ pub struct AudioDevice {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct SpatialFormat {
+    /// Empty string for Off, or Windows spatial encoder subtype GUID (e.g. Windows Sonic / Dolby Atmos / DTS:X).
+    pub id: String,
+    pub name: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct AudioState {
     pub available: bool,
     /// Master volume, 0–100 (what the Windows flyout shows).
@@ -62,11 +71,24 @@ pub struct AudioState {
     pub devices: Vec<AudioDevice>,
     /// Active microphones, Windows' default one flagged (`set_default_device` switches it too).
     pub inputs: Vec<AudioDevice>,
+    /// Active spatial sound format id ("" when off) and selectable formats for the default output (#243).
+    pub spatial_active: String,
+    pub spatial_formats: Vec<SpatialFormat>,
 }
 
 impl AudioState {
     const fn unavailable() -> Self {
-        AudioState { available: false, volume: 0, muted: false, device_id: String::new(), device_name: String::new(), devices: Vec::new(), inputs: Vec::new() }
+        AudioState {
+            available: false,
+            volume: 0,
+            muted: false,
+            device_id: String::new(),
+            device_name: String::new(),
+            devices: Vec::new(),
+            inputs: Vec::new(),
+            spatial_active: String::new(),
+            spatial_formats: Vec::new(),
+        }
     }
 }
 
@@ -173,6 +195,8 @@ enum Command {
     /// `None` toggles.
     SetMute(Option<bool>),
     SetDefault(String),
+    /// Switch Spatial Sound format on the default render endpoint ("" = Off, #243).
+    SetSpatial(String),
     /// Default device changed / devices added or removed (from the notification client).
     Rebind,
     /// Per-app mixer (replies on its own channel).
@@ -233,6 +257,149 @@ pub fn set_mute(muted: Option<bool>) -> Result<AudioState, String> {
 
 pub fn set_default_device(id: String) -> Result<AudioState, String> {
     request(Command::SetDefault(id))
+}
+
+pub fn set_spatial_audio(format_id: String) -> Result<AudioState, String> {
+    request(Command::SetSpatial(format_id))
+}
+
+/// Well-known Windows Spatial Sound subtype GUIDs.
+const SPATIAL_WINDOWS_SONIC: &str = "{B53D940C-B846-4831-9F76-D102B9B725A0}";
+const SPATIAL_DOLBY_HEADPHONES: &str = "{1C52A544-59F9-400E-AF6A-C8443F9D0B54}";
+const SPATIAL_DOLBY_THEATER: &str = "{0C72959B-A318-4D9C-9514-608220B89E68}";
+const SPATIAL_DTS_HEADPHONES: &str = "{AD24505E-B68D-4327-9CEB-35E901189831}";
+const SPATIAL_DTS_ULTRA: &str = "{6871A2F1-B8E1-4528-AFDC-619220C57D78}";
+
+/// Endpoint FxProperties key storing the selected Spatial Sound encoder GUID on Windows 10/11.
+const PKEY_SPATIAL_ENCODER: PROPERTYKEY =
+    PROPERTYKEY { fmtid: GUID::from_u128(0x78c34fc8_104a_4aca_9ea4_524d52996e57), pid: 3 };
+
+/// Extract the endpoint `{guid}` from a WASAPI device ID (`{0.0.0.00000000}.{guid}`).
+pub fn endpoint_guid_from_id(id: &str) -> Option<&str> {
+    let (_, guid) = id.rsplit_once('.')?;
+    (guid.starts_with('{') && guid.ends_with('}') && guid.len() >= 38).then_some(guid)
+}
+
+/// Friendly label for a known Windows Spatial Sound subtype GUID.
+pub fn spatial_format_label(guid: &str) -> Option<&'static str> {
+    let g = guid.trim();
+    if g.is_empty() {
+        return Some("Off");
+    }
+    if g.eq_ignore_ascii_case(SPATIAL_WINDOWS_SONIC) {
+        Some("Windows Sonic for Headphones")
+    } else if g.eq_ignore_ascii_case(SPATIAL_DOLBY_HEADPHONES) {
+        Some("Dolby Atmos for Headphones")
+    } else if g.eq_ignore_ascii_case(SPATIAL_DOLBY_THEATER) {
+        Some("Dolby Atmos for Home Theater")
+    } else if g.eq_ignore_ascii_case(SPATIAL_DTS_HEADPHONES) {
+        Some("DTS Headphone:X")
+    } else if g.eq_ignore_ascii_case(SPATIAL_DTS_ULTRA) {
+        Some("DTS:X Ultra")
+    } else {
+        None
+    }
+}
+
+fn reg_read_string(hkey: windows::Win32::System::Registry::HKEY, subkey: &str, value: &str) -> Option<String> {
+    use windows::Win32::System::Registry::{KEY_READ, REG_SZ, RegCloseKey, RegOpenKeyExW, RegQueryValueExW};
+    let mut key = windows::Win32::System::Registry::HKEY::default();
+    let sub = super::wide(subkey);
+    if unsafe { RegOpenKeyExW(hkey, PCWSTR(sub.as_ptr()), Some(0), KEY_READ, &mut key) }.is_err() {
+        return None;
+    }
+    let val = super::wide(value);
+    let mut kind = REG_SZ;
+    let mut bytes = 0u32;
+    let ok = unsafe { RegQueryValueExW(key, PCWSTR(val.as_ptr()), None, Some(&mut kind), None, Some(&mut bytes)) }.is_ok();
+    let out = if ok && bytes >= 2 && bytes <= 4096 {
+        let mut buf = vec![0u16; (bytes as usize + 1) / 2];
+        if unsafe { RegQueryValueExW(key, PCWSTR(val.as_ptr()), None, Some(&mut kind), Some(buf.as_mut_ptr().cast()), Some(&mut bytes)) }.is_ok() {
+            Some(super::from_wide(&buf))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    unsafe {
+        let _ = RegCloseKey(key);
+    }
+    out
+}
+
+fn installed_spatial_guids() -> Vec<(String, String)> {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW};
+    let mut out = vec![
+        (String::new(), "Off".to_string()),
+        (SPATIAL_WINDOWS_SONIC.to_string(), "Windows Sonic for Headphones".to_string()),
+    ];
+    let mut root = windows::Win32::System::Registry::HKEY::default();
+    let path = super::wide(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Audio\SpatialEncoders");
+    if unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(path.as_ptr()), Some(0), KEY_READ, &mut root) }.is_ok() {
+        for idx in 0..32u32 {
+            let mut name_buf = [0u16; 128];
+            let mut len = name_buf.len() as u32;
+            if unsafe { RegEnumKeyExW(root, idx, Some(PWSTR(name_buf.as_mut_ptr())), &mut len, None, None, None, None) }.is_err() {
+                break;
+            }
+            let guid = super::from_wide(&name_buf[..len as usize]);
+            if out.iter().any(|(g, _)| g.eq_ignore_ascii_case(&guid)) {
+                continue;
+            }
+            let label = spatial_format_label(&guid)
+                .map(str::to_string)
+                .or_else(|| reg_read_string(HKEY_LOCAL_MACHINE, &format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Audio\SpatialEncoders\{guid}"), "FriendlyName"))
+                .unwrap_or_else(|| guid.clone());
+            out.push((guid, label));
+        }
+        unsafe {
+            let _ = RegCloseKey(root);
+        }
+    }
+    out
+}
+
+fn read_spatial_state(device_id: &str) -> (String, Vec<SpatialFormat>) {
+    use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+    let active = endpoint_guid_from_id(device_id)
+        .and_then(|guid| {
+            let sub = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{guid}\FxProperties");
+            reg_read_string(HKEY_LOCAL_MACHINE, &sub, "{78c34fc8-104a-4aca-9ea4-524d52996e57},3")
+        })
+        .unwrap_or_default();
+    let mut formats: Vec<SpatialFormat> = installed_spatial_guids()
+        .into_iter()
+        .map(|(id, name)| {
+            let is_active = id.eq_ignore_ascii_case(&active);
+            SpatialFormat { id, name, active: is_active }
+        })
+        .collect();
+    if !active.is_empty() && !formats.iter().any(|f| f.active) {
+        let name = spatial_format_label(&active).unwrap_or("Spatial Sound").to_string();
+        formats.push(SpatialFormat { id: active.clone(), name, active: true });
+    }
+    (active, formats)
+}
+
+fn apply_spatial_format(device_id: &str, format_id: &str) -> Result<(), String> {
+    use windows::core::PROPVARIANT;
+    let wid = super::wide(device_id);
+    let config: policy::IPolicyConfig =
+        unsafe { CoCreateInstance(&policy::CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL) }.map_err(|e| format!("IPolicyConfig: {e}"))?;
+    let pv = if format_id.is_empty() {
+        PROPVARIANT::default()
+    } else {
+        PROPVARIANT::from(format_id)
+    };
+    let hr = unsafe { config.SetPropertyValue(PCWSTR(wid.as_ptr()), 1, &PKEY_SPATIAL_ENCODER, (&pv as *const PROPVARIANT).cast_mut().cast()) };
+    if hr.is_ok() {
+        return Ok(());
+    }
+    // Some Windows builds restrict programmatic spatial switching without elevated audio policy rights;
+    // open Windows Sound Settings as a graceful fallback.
+    let _ = apps_enum::open_target("ms-settings:sound");
+    Err(format!("Spatial Audio switch requires Windows Sound Settings ({hr})"))
 }
 
 fn request_sessions(make: impl FnOnce(Sender<Result<Vec<AppAudio>, String>>) -> Command) -> Result<Vec<AppAudio>, String> {
@@ -423,6 +590,7 @@ fn read_state(enumerator: &IMMDeviceEnumerator, bound: Option<&Bound>) -> AudioS
         let volume = b.endpoint.GetMasterVolumeLevelScalar().map(scalar_to_percent).unwrap_or(0);
         let muted = b.endpoint.GetMute().map(|m| m.as_bool()).unwrap_or(false);
         let mic = enumerator.GetDefaultAudioEndpoint(eCapture, eConsole).map(|d| device_id(&d)).unwrap_or_default();
+        let (spatial_active, spatial_formats) = read_spatial_state(&b.device_id);
         AudioState {
             available: true,
             volume,
@@ -431,6 +599,8 @@ fn read_state(enumerator: &IMMDeviceEnumerator, bound: Option<&Bound>) -> AudioS
             device_name: b.device_name.clone(),
             devices: list_devices(enumerator, eRender, &b.device_id),
             inputs: list_devices(enumerator, eCapture, &mic),
+            spatial_active,
+            spatial_formats,
         }
     }
 }
@@ -602,6 +772,10 @@ fn apply(enumerator: &IMMDeviceEnumerator, bound: &mut Option<Bound>, command: C
         *bound = bind_default(enumerator);
         return Ok(());
     }
+    if let Command::SetSpatial(format_id) = &command {
+        let b = bound.as_ref().ok_or("no audio output device")?;
+        return apply_spatial_format(&b.device_id, format_id);
+    }
     let b = bound.as_ref().ok_or("no audio output device")?;
     unsafe {
         match command {
@@ -629,7 +803,7 @@ fn apply(enumerator: &IMMDeviceEnumerator, bound: &mut Option<Bound>, command: C
                 };
                 b.endpoint.SetMute(target, &LUCENT_CONTEXT).map_err(|e| e.to_string())?;
             }
-            Command::Rebind | Command::SetDefault(_) | Command::Sessions(_) | Command::SetAppVolume(..) | Command::Route(..) | Command::SetAppMute(..) => {}
+            Command::Rebind | Command::SetDefault(_) | Command::SetSpatial(_) | Command::Sessions(_) | Command::SetAppVolume(..) | Command::Route(..) | Command::SetAppMute(..) => {}
         }
     }
     Ok(())
@@ -760,6 +934,20 @@ mod tests {
         assert_eq!(stepped(99, 4), 100);
         assert_eq!(stepped(1, -2), 0);
         assert_eq!(stepped(0, -100), 0);
+    }
+
+    #[test]
+    fn spatial_audio_helpers_parse_endpoint_and_known_formats() {
+        assert_eq!(
+            endpoint_guid_from_id("{0.0.0.00000000}.{12345678-1234-1234-1234-1234567890ab}"),
+            Some("{12345678-1234-1234-1234-1234567890ab}")
+        );
+        assert_eq!(endpoint_guid_from_id("invalid"), None);
+        assert_eq!(spatial_format_label(""), Some("Off"));
+        assert_eq!(spatial_format_label(SPATIAL_WINDOWS_SONIC), Some("Windows Sonic for Headphones"));
+        assert_eq!(spatial_format_label(&SPATIAL_DOLBY_HEADPHONES.to_lowercase()), Some("Dolby Atmos for Headphones"));
+        assert_eq!(spatial_format_label(SPATIAL_DTS_HEADPHONES), Some("DTS Headphone:X"));
+        assert_eq!(spatial_format_label("{00000000-0000-0000-0000-000000000000}"), None);
     }
 
     fn raw(pid: u32, exe: &str, active: bool, volume: f32, muted: bool) -> RawSession {

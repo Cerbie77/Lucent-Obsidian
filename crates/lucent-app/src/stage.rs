@@ -417,6 +417,8 @@ fn command(hwnd: HWND, said: &str) {
             let _ = unsafe { PostMessageW(Some(hwnd), WM_TIMER, WPARAM(LEAVE), LPARAM(0)) };
             return;
         }
+        // Another picture on the desktop: the glass that holds a still of it takes a new one.
+        "scene" => return lucent_core::graphics::dxgi_capture::retake_snapshot_soon(),
         "toggle" => Box::new(|| media_smtc::send(MediaCommand::TogglePlayPause)),
         "next" => Box::new(|| media_smtc::send(MediaCommand::Next)),
         "previous" => Box::new(|| media_smtc::send(MediaCommand::Previous)),
@@ -730,7 +732,15 @@ impl Stage {
             "edge": s.position,
             "wall": IS_WALL.get(),
             "idle": ui(lang, "media.notPlaying"),
-            "font": bi(lang, "Police", "Font"),
+            "font": bi(lang, "Police et animation", "Font and animation"),
+            "appear": bi(lang, "Apparition des mots", "How the words appear"),
+            "ways": {
+                "auto": bi(lang, "Auto, selon la chanson", "Auto, from the song"),
+                "spring": bi(lang, "Rebond", "Bouncy"),
+                "smooth": bi(lang, "Lisse, de tous les côtés", "Smooth, from every side"),
+                "calm": bi(lang, "Calme", "Calm"),
+                "festive": bi(lang, "Mélangé", "Mixed up"),
+            },
             "clock": ui(lang, "widget.clock.name"),
             "glass": bi(lang, "Verre", "Glass"),
             "grab": bi(lang, "Glisser pour déplacer, tirer le coin pour étirer, double-clic pour remettre en place", "Drag to move, pull the corner to stretch, double-click to put back"),

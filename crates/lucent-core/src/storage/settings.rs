@@ -613,6 +613,11 @@ pub struct Settings {
     pub tray_icon_size: String,
     /// Alt+Space opens Lucent search (off by default: it is Windows' window menu and PowerToys Run's shortcut).
     pub search_hotkey: bool,
+    /// Open search as a centered floating glass Spotlight bar instead of expanding the dock search tile (#293).
+    pub spotlight_search: bool,
+    /// Opt-in local MCP JSON-RPC server on 127.0.0.1 for AI agents (off by default, #252).
+    pub mcp_enabled: bool,
+    pub mcp_port: u16,
     /// The shortcut that hides or shows the bar: "off" (default) or one of `BAR_HOTKEYS` (#264).
     pub bar_hotkey: String,
     /// The live glass turns solid while a maximized window shares its screen (#241).
@@ -839,6 +844,9 @@ impl Default for Settings {
             tray_icon_size: "medium".into(),
             win_key_menu: true, // on by default (also for WinGlass users, whose settings never had the key)
             search_hotkey: false,
+            spotlight_search: false,
+            mcp_enabled: false,
+            mcp_port: crate::mcp::DEFAULT_PORT,
             bar_hotkey: "off".into(),
             solid_maximized: false,
             window_overlap: "float".into(),

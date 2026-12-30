@@ -12,11 +12,11 @@ use lucent_core::win32::{admin_keys, apps_enum, genie, window_previews};
 use lucent_render::{Gpu, Quad};
 use parking_lot::Mutex;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, MonitorFromWindow};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
-use windows::Win32::UI::WindowsAndMessaging::{GA_ROOTOWNER, GetAncestor, GetForegroundWindow, GetLastActivePopup, IsIconic};
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use windows::Win32::UI::WindowsAndMessaging::{GA_ROOTOWNER, GetAncestor, GetForegroundWindow, GetLastActivePopup, GetWindowRect, IsIconic, IsZoomed};
+use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 
 use crate::overlay;
@@ -46,6 +46,129 @@ pub struct Win {
     icon: String,
     minimized: bool,
     active: bool,
+    /// Windows 11 Snap Group member HWNDs (len >= 2 for a synthetic Snap Group entry, empty for a single window, #321).
+    pub group: Vec<i64>,
+    pub group_icons: Vec<String>,
+}
+
+/// Geometry metadata used to detect Windows 11 Snap Groups cleanly without COM/private shell APIs.
+#[derive(Clone, Copy, Debug)]
+struct SnapCandidate {
+    index: usize,
+    monitor: isize,
+    rect: RECT,
+}
+
+fn rect_area(r: RECT) -> i64 {
+    i64::from((r.right - r.left).max(0)) * i64::from((r.bottom - r.top).max(0))
+}
+
+fn overlap_area(a: RECT, b: RECT) -> i64 {
+    let x = (a.right.min(b.right) - a.left.max(b.left)).max(0);
+    let y = (a.bottom.min(b.bottom) - a.top.max(b.top)).max(0);
+    i64::from(x) * i64::from(y)
+}
+
+/// True when `a` and `b` share an adjacent horizontal or vertical snapped edge (allowing DWM invisible border ~12 px).
+fn edges_touch(a: RECT, b: RECT) -> bool {
+    const TOL: i32 = 24;
+    let h_touch = ((a.right - b.left).abs() <= TOL || (b.right - a.left).abs() <= TOL)
+        && (a.bottom.min(b.bottom) - a.top.max(b.top)) > 48;
+    let v_touch = ((a.bottom - b.top).abs() <= TOL || (b.bottom - a.top).abs() <= TOL)
+        && (a.right.min(b.right) - a.left.max(b.left)) > 48;
+    h_touch || v_touch
+}
+
+/// Detect Windows 11 Snap Groups (2..=4 non-overlapping tiled windows covering >= 78% of their monitor's work area).
+fn detect_snap_groups(candidates: &[SnapCandidate], work_for: impl Fn(isize) -> Option<RECT>) -> Vec<Vec<usize>> {
+    let mut groups = Vec::new();
+    let mut used = vec![false; candidates.len()];
+    for i in 0..candidates.len() {
+        if used[i] {
+            continue;
+        }
+        let mon = candidates[i].monitor;
+        let Some(work) = work_for(mon) else { continue };
+        let work_area = rect_area(work);
+        if work_area <= 0 {
+            continue;
+        }
+        let a_area = rect_area(candidates[i].rect);
+        // Skip tiny popups and full-screen/maximized single windows (>= 92% of work area).
+        if a_area * 100 < work_area * 15 || a_area * 100 >= work_area * 92 {
+            continue;
+        }
+        let mut cluster = vec![i];
+        let mut sum_area = a_area;
+        for j in (i + 1)..candidates.len() {
+            if used[j] || candidates[j].monitor != mon || cluster.len() >= 4 {
+                continue;
+            }
+            let rj = candidates[j].rect;
+            let aj = rect_area(rj);
+            if aj * 100 < work_area * 15 || aj * 100 >= work_area * 92 {
+                continue;
+            }
+            let non_overlapping = cluster.iter().all(|&k| {
+                let rk = candidates[k].rect;
+                let smaller = rect_area(rk).min(aj).max(1);
+                overlap_area(rk, rj) * 100 < smaller * 10
+            });
+            let touches = cluster.iter().any(|&k| edges_touch(candidates[k].rect, rj));
+            if non_overlapping && touches {
+                cluster.push(j);
+                sum_area += aj;
+            }
+        }
+        if cluster.len() >= 2 && sum_area * 100 >= work_area * 78 {
+            for &c in &cluster {
+                used[c] = true;
+            }
+            groups.push(cluster.into_iter().map(|c| candidates[c].index).collect());
+        }
+    }
+    groups
+}
+
+/// Insert synthetic Snap Group entries right after their first member window so Alt+Tab offers both individual
+/// windows and the combined Windows 11 Snap Group (#321).
+fn with_snap_groups(mut wins: Vec<Win>, groups: Vec<Vec<usize>>) -> Vec<Win> {
+    let mut insertions: Vec<(usize, Win)> = Vec::new();
+    for members in groups {
+        if members.len() < 2 {
+            continue;
+        }
+        let anchor = members[0];
+        let hwnds: Vec<i64> = members.iter().filter_map(|&idx| wins.get(idx).map(|w| w.hwnd)).collect();
+        let icons: Vec<String> = members.iter().filter_map(|&idx| wins.get(idx).map(|w| w.icon.clone())).collect();
+        let title = members
+            .iter()
+            .filter_map(|&idx| wins.get(idx).map(|w| w.title.as_str()))
+            .filter(|t| !t.is_empty())
+            .take(3)
+            .collect::<Vec<_>>()
+            .join(" + ");
+        let active = members.iter().any(|&idx| wins.get(idx).is_some_and(|w| w.active));
+        if hwnds.len() >= 2 {
+            insertions.push((
+                anchor + 1,
+                Win {
+                    hwnd: hwnds[0],
+                    title: if title.is_empty() { "Snap Group".into() } else { title },
+                    icon: icons.first().cloned().unwrap_or_default(),
+                    minimized: false,
+                    active,
+                    group: hwnds,
+                    group_icons: icons,
+                },
+            ));
+        }
+    }
+    insertions.sort_by(|a, b| b.0.cmp(&a.0));
+    for (pos, entry) in insertions {
+        wins.insert(pos.min(wins.len()), entry);
+    }
+    wins
 }
 
 /// Windows by last use, newest first (root owners).
@@ -89,9 +212,39 @@ pub fn opening(key: AltKey) -> Option<Vec<Win>> {
     let fg = foreground();
     let wins = apps_enum::list_apps()
         .into_iter()
-        .flat_map(|a| a.windows.into_iter().map(move |w| Win { active: w.hwnd == fg, hwnd: w.hwnd, title: w.title, icon: a.icon_key.clone(), minimized: w.is_minimized }))
+        .flat_map(|a| {
+            a.windows.into_iter().map(move |w| Win {
+                active: w.hwnd == fg,
+                hwnd: w.hwnd,
+                title: w.title,
+                icon: a.icon_key.clone(),
+                minimized: w.is_minimized,
+                group: Vec::new(),
+                group_icons: Vec::new(),
+            })
+        })
         .collect();
-    Some(by_recent(wins, &RECENT.lock()))
+    let ordered = by_recent(wins, &RECENT.lock());
+    let mut candidates = Vec::new();
+    for (index, w) in ordered.iter().enumerate() {
+        if w.minimized {
+            continue;
+        }
+        let h = hwnd(w.hwnd);
+        if unsafe { IsZoomed(h).as_bool() } {
+            continue;
+        }
+        let mut rect = RECT::default();
+        if unsafe { GetWindowRect(h, &mut rect) }.is_ok() {
+            let mon = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTOPRIMARY) };
+            candidates.push(SnapCandidate { index, monitor: mon.0 as isize, rect });
+        }
+    }
+    let groups = detect_snap_groups(&candidates, |mon| {
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        unsafe { GetMonitorInfoW(HMONITOR(mon as *mut core::ffi::c_void), &mut info).as_bool() }.then_some(info.rcWork)
+    });
+    Some(with_snap_groups(ordered, groups))
 }
 
 fn by_recent(mut wins: Vec<Win>, recent: &[i64]) -> Vec<Win> {
@@ -118,6 +271,23 @@ pub fn switch_to(h: i64, icon: Option<[i32; 4]>) {
             }
         } else {
             apps_enum::focus(unsafe { GetLastActivePopup(hwnd(h)) });
+        }
+    });
+}
+
+/// Bring all windows in a Windows 11 Snap Group forward together in Z-order (#321).
+pub fn switch_to_group(hwnds: Vec<i64>) {
+    if hwnds.is_empty() {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("lucent-switch-group".into()).spawn(move || {
+        win_key::may_take_foreground();
+        for &h in hwnds.iter().rev() {
+            let w = hwnd(h);
+            if unsafe { IsIconic(w) }.as_bool() {
+                apps_enum::restore_window(w);
+            }
+            apps_enum::focus(unsafe { GetLastActivePopup(w) });
         }
     });
 }
@@ -245,9 +415,11 @@ impl Switcher {
         self.open
     }
 
-    /// The window to switch to; None when nothing changes.
-    pub fn commit(&mut self) -> Option<i64> {
-        let pick = self.wins.get(self.sel).filter(|w| self.open && !w.active).map(|w| w.hwnd);
+    /// The window (or Snap Group member list) to switch to; None when nothing changes.
+    pub fn commit(&mut self) -> Option<Vec<i64>> {
+        let pick = self.wins.get(self.sel).filter(|w| self.open && (!w.active || !w.group.is_empty())).map(|w| {
+            if w.group.len() >= 2 { w.group.clone() } else { vec![w.hwnd] }
+        });
         self.close();
         pick
     }
@@ -281,15 +453,34 @@ impl Switcher {
     pub fn reveal(&mut self) {
         overlay::show_no_activate(self.panel.hwnd);
         let (card, n) = (self.panel.card_rect(), self.wins.len());
-        let items = (0..n).filter(|i| !self.wins[*i].minimized).map(|i| (self.wins[i].hwnd, thumb_box(self.grid.cell_rect(card, i, n, self.rtl)).map(f64::from))).collect();
+        let mut items = Vec::new();
+        for i in 0..n {
+            let w = &self.wins[i];
+            if w.minimized {
+                continue;
+            }
+            let b = thumb_box(self.grid.cell_rect(card, i, n, self.rtl));
+            if w.group.len() >= 2 {
+                // Split live DWM previews side by side inside the Snap Group cell.
+                let count = w.group.len().min(3);
+                let gap = 4.0;
+                let sub_w = (b[2] - gap * (count - 1) as f32) / count as f32;
+                for (k, &gh) in w.group.iter().take(count).enumerate() {
+                    let sb = [b[0] + k as f32 * (sub_w + gap), b[1], sub_w, b[3]];
+                    items.push((gh, sb.map(f64::from)));
+                }
+            } else {
+                items.push((w.hwnd, b.map(f64::from)));
+            }
+        }
         if let Err(e) = window_previews::show_live(self.panel.hwnd.0 as isize, (self.panel.sx(), self.panel.scale), items) {
             eprintln!("lucent-obsidian: switcher previews: {e}");
         }
         self.panel.redraw();
     }
 
-    /// Pointer input; the window a click picked.
-    pub fn window_event(&mut self, event: WindowEvent, hover: bool) -> Option<i64> {
+    /// Pointer/touch input; the window (or Snap Group) a click/tap picked.
+    pub fn window_event(&mut self, event: WindowEvent, hover: bool) -> Option<Vec<i64>> {
         if let WindowEvent::ScaleFactorChanged { .. } = event {
             // Already sized for its monitor (`open`); Windows' suggested size loses to a second placement.
             self.panel.place(self.panel.pos);
@@ -314,11 +505,16 @@ impl Switcher {
             WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
                 let i = hit?;
                 // The cross closes that window; the card stays open on the others.
-                // Only the selected cell shows one.
-                if i == self.sel && inside(cross_box(self.grid.cell_rect(card, i, n, self.rtl), self.rtl), self.panel.input.cursor) {
+                // Only the selected cell shows one (not for Snap Group summary cards).
+                if i == self.sel && self.wins[i].group.is_empty() && inside(cross_box(self.grid.cell_rect(card, i, n, self.rtl), self.rtl), self.panel.input.cursor) {
                     self.close_at(i);
                     return None;
                 }
+                self.sel = i;
+                self.commit()
+            }
+            WindowEvent::Touch(touch) if touch.phase == TouchPhase::Ended => {
+                let i = hit?;
                 self.sel = i;
                 self.commit()
             }
@@ -352,7 +548,13 @@ impl Switcher {
                     ui.quad(Quad::new(c[0], c[1], c[2], c[3], fill).radius(RADIUS - EDGE).border(2.0, accent));
                 }
                 let cy = c[1] + PAD + HEAD / 2.0 - 4.0;
-                if i == sel {
+                let mut lead = 26.0;
+                if w.group.len() >= 2 {
+                    for (k, ic) in w.group_icons.iter().take(2).enumerate() {
+                        ui.app_icon(ic, [ui.at(c, PAD + k as f32 * 14.0, 16.0), cy - 8.0, 16.0, 16.0]);
+                    }
+                    lead = 36.0;
+                } else if i == sel {
                     // The selected window shows its close cross where its icon sits.
                     let x = cross_box(c, rtl);
                     ui.quad(Quad::new(x[0], x[1], x[2], x[3], track).radius(x[3] / 2.0));
@@ -360,8 +562,8 @@ impl Switcher {
                 } else {
                     ui.app_icon(&w.icon, [ui.at(c, PAD, 18.0), cy - 9.0, 18.0, 18.0]);
                 }
-                let tw = c[2] - 2.0 * PAD - 26.0;
-                ui.label(&w.title, 12.5, if i == sel { 600 } else { 400 }, ui.at(c, PAD + 26.0, tw), tw, cy, Align::Start, if i == sel { text } else { muted });
+                let tw = c[2] - 2.0 * PAD - lead;
+                ui.label(&w.title, 12.5, if i == sel { 600 } else { 400 }, ui.at(c, PAD + lead, tw), tw, cy, Align::Start, if i == sel { text } else { muted });
                 // Live previews are composited over this box; a minimized window has none.
                 if w.minimized {
                     let b = thumb_box(c);
@@ -391,7 +593,44 @@ mod tests {
     use super::*;
 
     fn win(hwnd: i64, active: bool) -> Win {
-        Win { hwnd, title: String::new(), icon: String::new(), minimized: false, active }
+        Win { hwnd, title: String::new(), icon: String::new(), minimized: false, active, group: Vec::new(), group_icons: Vec::new() }
+    }
+
+    #[test]
+    fn snap_groups_detect_tiled_pairs_and_quadrants_and_reject_overlaps() {
+        let work = RECT { left: 0, top: 0, right: 1920, bottom: 1040 };
+        // 2-up horizontal split (50/50)
+        let two_up = vec![
+            SnapCandidate { index: 0, monitor: 1, rect: RECT { left: 0, top: 0, right: 960, bottom: 1040 } },
+            SnapCandidate { index: 1, monitor: 1, rect: RECT { left: 960, top: 0, right: 1920, bottom: 1040 } },
+        ];
+        assert_eq!(detect_snap_groups(&two_up, |_| Some(work)), vec![vec![0, 1]]);
+
+        // 4-quadrant snap layout
+        let quads = vec![
+            SnapCandidate { index: 0, monitor: 1, rect: RECT { left: 0, top: 0, right: 960, bottom: 520 } },
+            SnapCandidate { index: 1, monitor: 1, rect: RECT { left: 960, top: 0, right: 1920, bottom: 520 } },
+            SnapCandidate { index: 2, monitor: 1, rect: RECT { left: 0, top: 520, right: 960, bottom: 1040 } },
+            SnapCandidate { index: 3, monitor: 1, rect: RECT { left: 960, top: 520, right: 1920, bottom: 1040 } },
+        ];
+        assert_eq!(detect_snap_groups(&quads, |_| Some(work)), vec![vec![0, 1, 2, 3]]);
+
+        // Overlapping non-snapped windows are rejected
+        let overlap = vec![
+            SnapCandidate { index: 0, monitor: 1, rect: RECT { left: 100, top: 100, right: 1300, bottom: 900 } },
+            SnapCandidate { index: 1, monitor: 1, rect: RECT { left: 400, top: 150, right: 1600, bottom: 950 } },
+        ];
+        assert!(detect_snap_groups(&overlap, |_| Some(work)).is_empty());
+
+        // Synthetic Snap Group entry inserts cleanly right after its first member
+        let wins = vec![
+            Win { title: "Edge".into(), icon: "edge".into(), ..win(10, true) },
+            Win { title: "Code".into(), icon: "code".into(), ..win(20, false) },
+        ];
+        let out = with_snap_groups(wins, vec![vec![0, 1]]);
+        assert_eq!(out.len(), 3);
+        assert_eq!(out[1].group, vec![10, 20]);
+        assert_eq!(out[1].title, "Edge + Code");
     }
 
     #[test]

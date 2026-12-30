@@ -358,6 +358,13 @@ pub fn rows(q: &str, lang: Lang) -> Vec<Say> {
 fn power_timer(q: &str, lang: Lang) -> Option<Say> {
     let f = fold(q);
     let trimmed = f.trim();
+    if matches!(trimmed, "turn off screens" | "turn screens off" | "screens off" | "screen off" | "monitor off" | "monitors off" | "eteindre les ecrans" | "eteindre ecran") {
+        return Some(Say {
+            title: bi(lang, "Éteindre les écrans", "Turn screens off").to_string(),
+            act: Act::ScreensOff,
+            confirm: false,
+        });
+    }
     if matches!(trimmed, "cancel timer" | "cancel shutdown" | "cancel restart" | "abort shutdown" | "annuler minuteur" | "annuler le minuteur" | "annuler arret" | "annuler redemarrage") {
         return Some(Say {
             title: bi(lang, "Annuler le minuteur d'arrêt", "Cancel power timer").to_string(),

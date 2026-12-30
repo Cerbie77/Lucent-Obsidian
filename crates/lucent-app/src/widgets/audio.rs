@@ -73,13 +73,17 @@ pub(crate) fn speaker(volume: f64, muted: bool) -> char {
 #[derive(Default)]
 struct Volume {
     routing: Option<u32>,
+    spatial_open: bool,
     pending: Option<Pending>,
     apps: HashMap<u32, Pending>,
     last_wheel: Option<Instant>,
 }
 
 impl DockWidget for Volume {
-    fn opened(&mut self, _: &mut Vec<Act>) { self.routing = None; }
+    fn opened(&mut self, _: &mut Vec<Act>) {
+        self.routing = None;
+        self.spatial_open = false;
+    }
 
     fn width(&mut self, _cx: &Cx, m: &mut dyn Measure, span: Span, size: &Size) -> f32 {
         // `fit="icon"`: 4 px 7 px around the glyph and the StableValue « 100% ».
@@ -191,6 +195,37 @@ impl DockWidget for Volume {
             }
             self.routing = None;
         }
+        if self.spatial_open {
+            let formats = list(s, "spatialFormats");
+            let top = r[1] + 38.0;
+            if ui.icon_button([ui.at(r, 0.0, 32.0), r[1], 32.0, 32.0], if cx.rtl { '\u{E72A}' } else { '\u{E72B}' }, 16.0, text_c, None) {
+                self.spatial_open = false;
+            }
+            ui.label(bi(cx.lang, "Son spatial", "Spatial Sound"), 13.0, 600, ui.at(r, 38.0, r[2] - 42.0), r[2] - 42.0, r[1] + 16.0, Align::Start, text_c);
+            let height = 32.0 * formats.len().max(1) as f32;
+            let view = height.min((r[3] - 38.0).clamp(64.0, 260.0));
+            let mut picked = None;
+            ui.scroll(6, [r[0], top, r[2], view], height, |ui, off| {
+                for (k, f) in formats.iter().enumerate() {
+                    let y = top + 32.0 * k as f32 - off;
+                    let id = text(f, "id");
+                    let name = if id.is_empty() { bi(cx.lang, "Désactivé", "Off") } else { text(f, "name") };
+                    let active = flag(f, "active");
+                    if ui.row([r[0], y, r[2], 32.0]) {
+                        picked = Some(id.to_owned());
+                    }
+                    ui.label(name, 12.0, 400, ui.at(r, 6.0, r[2] - 36.0), r[2] - 36.0, y + 16.0, Align::Start, if active { accent } else { text_c });
+                    if active {
+                        ui.glyph(glyph::CHECK, 13.0, ui.at(r, r[2] - 24.0, 14.0) + 7.0, y + 16.0, accent);
+                    }
+                }
+            });
+            if let Some(id) = picked {
+                ui.act(Act::SpatialAudio(id));
+                self.spatial_open = false;
+            }
+            return 38.0 + view;
+        }
         let muted = flag(s, "muted");
         let shown = resolve(&mut self.pending, num(s, "volume"), 1.5).unwrap_or(0.0);
         let small = cx.size.small;
@@ -217,6 +252,24 @@ impl DockWidget for Volume {
         let mics = list(s, "inputs");
         if !mics.is_empty() {
             y = devices(ui, r, y, &caps(cx.t("widget.mic.name")), mics, 4, '\u{E720}');
+        }
+        let spatials = list(s, "spatialFormats");
+        if spatials.len() > 1 {
+            let active_name = spatials
+                .iter()
+                .find(|f| flag(f, "active"))
+                .map(|f| if text(f, "id").is_empty() { bi(cx.lang, "Désactivé", "Off") } else { text(f, "name") })
+                .unwrap_or(bi(cx.lang, "Désactivé", "Off"));
+            let row = [r[0], y, r[2], 26.0];
+            if ui.row(row) {
+                self.spatial_open = true;
+            }
+            let rcy = row[1] + row[3] / 2.0;
+            ui.glyph('\u{E7F6}', 12.0, ui.at(row, 8.0, 12.0) + 6.0, rcy, muted_c);
+            ui.label(bi(cx.lang, "Son spatial", "Spatial Sound"), 12.0, 500, ui.at(row, 28.0, 100.0), 100.0, rcy, Align::Start, text_c);
+            ui.label(active_name, 11.5, 400, ui.at(row, 130.0, r[2] - 154.0), r[2] - 154.0, rcy, Align::End, muted_c);
+            ui.glyph(if cx.rtl { '\u{E76B}' } else { '\u{E76C}' }, 10.0, ui.at(row, r[2] - 18.0, 12.0) + 6.0, rcy, muted_c);
+            y += 32.0;
         }
 
         // Per-app mixer: the wheel changes a volume only over a slider (`Ui::slider` takes it there).
@@ -525,6 +578,16 @@ impl DockWidget for Brightness {
             }
             y += 40.0;
         }
+        // Turn screens off button (#318): puts monitors into standby without locking/sleeping.
+        let off_r = [r[0], y + 2.0, r[2], 30.0];
+        if ui.row(off_r) {
+            ui.act(Act::ScreensOff);
+            ui.close_flyout = true;
+        }
+        let off_cy = off_r[1] + off_r[3] / 2.0;
+        ui.glyph('\u{E7F4}', 13.0, ui.at(off_r, 8.0, 14.0) + 7.0, off_cy, cx.theme.muted);
+        ui.label(bi(cx.lang, "Éteindre les écrans", "Turn screens off"), small, 500, ui.at(off_r, 28.0, r[2] - 34.0), r[2] - 34.0, off_cy, Align::Start, cx.theme.text);
+        y += 36.0;
         let hint = cx.tf("brightness.hint", &[("n", &cx.settings.brightness_step.to_string())]);
         ui.label(&hint, small - 1.0, 400, r[0], r[2], y + 6.0, Align::Start, cx.theme.faint);
         y + 14.0 - r[1]

@@ -1,4 +1,4 @@
-//! Backend-side strings (tray menu, window titles, native toasts) in the 17 UI languages. Everything
+//! Backend-side strings (tray menu, window titles, native toasts) in the 18 UI languages. Everything
 //! else is localized in the webviews (`src/i18n/translations.ts`); keep the two in sync when wording
 //! changes. The table is `[[&str; TEXTS]; LANGS]`: a missing translation does not compile.
 
@@ -16,6 +16,7 @@ pub enum Lang {
     Ru,
     Ko,
     Zh,
+    ZhTw,
     Nl,
     Fa,
     Uk,
@@ -24,8 +25,8 @@ pub enum Lang {
 }
 
 /// Settings codes (`Settings.language`), same order as `Lang`.
-const CODES: [&str; 17] = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "ko", "zh", "nl", "fa", "uk", "pl", "he"];
-const LANGS: [Lang; 17] = [Lang::Fr, Lang::En, Lang::Es, Lang::De, Lang::Tr, Lang::Ar, Lang::Ja, Lang::Pt, Lang::It, Lang::Ru, Lang::Ko, Lang::Zh, Lang::Nl, Lang::Fa, Lang::Uk, Lang::Pl, Lang::He];
+const CODES: [&str; 18] = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "ko", "zh", "zh-TW", "nl", "fa", "uk", "pl", "he"];
+const LANGS: [Lang; 18] = [Lang::Fr, Lang::En, Lang::Es, Lang::De, Lang::Tr, Lang::Ar, Lang::Ja, Lang::Pt, Lang::It, Lang::Ru, Lang::Ko, Lang::Zh, Lang::ZhTw, Lang::Nl, Lang::Fa, Lang::Uk, Lang::Pl, Lang::He];
 
 impl Lang {
     /// Case-insensitive like the UI's `normalizeLang`; French for anything unknown.
@@ -38,8 +39,11 @@ impl Lang {
         Lang::from_langid(unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() })
     }
 
-    /// A Windows LANGID by its primary language (all its regions: pt-BR and pt-PT, zh-CN and zh-TW). Pure.
+    /// A Windows LANGID by its primary language (with zh-TW/HK/MO split from zh-CN/SG). Pure.
     fn from_langid(id: u16) -> Option<Lang> {
+        if matches!(id, 0x0404 | 0x0C04 | 0x1404) {
+            return Some(Lang::ZhTw);
+        }
         Some(match id & 0x3FF {
             0x0C => Lang::Fr,
             0x09 => Lang::En,
@@ -100,7 +104,7 @@ pub enum Text {
 }
 
 /// One row per `Lang`, one column per `Text`, in declaration order.
-const TABLE: [[&str; 29]; 17] = [
+const TABLE: [[&str; 29]; 18] = [
     // fr
     [
         "Paramètres…",
@@ -485,6 +489,38 @@ const TABLE: [[&str; 29]; 17] = [
         "最近的错误",
         "渲染",
     ],
+    // zh-TW (繁體)
+    [
+        "設定…",
+        "新增小工具…",
+        "還原工作列",
+        "還原工作列並結束",
+        "新增小工具",
+        "Lucent 設定",
+        "已還原 Windows 工作列",
+        "Ctrl + Alt + Shift + R · Lucent 仍在執行",
+        "所有應用程式",
+        "文件",
+        "圖片",
+        "鍵盤快捷鍵",
+        "開始按鈕",
+        "寬度",
+        "關於",
+        "致謝",
+        "更新",
+        "正在檢查…",
+        "尚未發佈 Lucent Obsidian 版本",
+        "版本 {version} 可用",
+        "下載並驗證",
+        "SHA-256 與簽章已驗證",
+        "安裝並重新啟動",
+        "診斷",
+        "匯出診斷",
+        "螢幕",
+        "記憶體使用量",
+        "最近的錯誤",
+        "繪製",
+    ],
     // nl
     [
         "Instellingen…",
@@ -673,7 +709,7 @@ pub enum Dock {
 /// The src/i18n/translations.ts key of each Dock string.
 pub const DOCK_KEYS: [&str; 12] = ["apps.open", "apps.newWindow", "apps.pin", "apps.unpin", "apps.closeWindow", "apps.closeWindows", "apps.none", "menu.settings", "menu.quit", "dock.showDesktop", "sysmenu.button", "preview.minimized"];
 
-const DOCK_TABLE: [[&str; 12]; 17] = [
+const DOCK_TABLE: [[&str; 12]; 18] = [
     // fr
     [
         "Ouvrir",
@@ -854,6 +890,21 @@ const DOCK_TABLE: [[&str; 12]; 17] = [
         "开始和系统",
         "已最小化",
     ],
+    // zh-TW
+    [
+        "開啟",
+        "新視窗",
+        "釘選到 Lucent",
+        "從 Lucent 取消釘選",
+        "關閉視窗",
+        "關閉所有視窗",
+        "沒有應用程式",
+        "設定",
+        "還原工作列並結束",
+        "顯示桌面",
+        "開始與系統",
+        "已最小化",
+    ],
     // nl
     [
         "Openen",
@@ -956,9 +1007,9 @@ mod tests {
 
     #[test]
     fn windows_display_languages_map_to_ours() {
-        // de-DE, pt-BR, zh-TW, he-IL, fa-IR, en-GB; Swedish has no dictionary.
-        let got: Vec<Option<&str>> = [0x0407u16, 0x0416, 0x0404, 0x040D, 0x0429, 0x0809, 0x041D].iter().map(|&id| Lang::from_langid(id).map(Lang::code)).collect();
-        assert_eq!(got, [Some("de"), Some("pt"), Some("zh"), Some("he"), Some("fa"), Some("en"), None]);
+        // de-DE, pt-BR, zh-TW, zh-CN, he-IL, fa-IR, en-GB; Swedish has no dictionary.
+        let got: Vec<Option<&str>> = [0x0407u16, 0x0416, 0x0404, 0x0804, 0x040D, 0x0429, 0x0809, 0x041D].iter().map(|&id| Lang::from_langid(id).map(Lang::code)).collect();
+        assert_eq!(got, [Some("de"), Some("pt"), Some("zh-TW"), Some("zh"), Some("he"), Some("fa"), Some("en"), None]);
     }
 
     const TEXTS: [Text; 29] = [
@@ -1048,6 +1099,7 @@ mod tests {
             ("ru", pairs(include_str!("../i18n/locales/ru.ts"), "= {")),
             ("ko", pairs(include_str!("../i18n/locales/ko.ts"), "= {")),
             ("zh", pairs(include_str!("../i18n/locales/zh.ts"), "= {")),
+            ("zh-TW", pairs(include_str!("../i18n/locales/zh-TW.ts"), "= {")),
             ("nl", pairs(include_str!("../i18n/locales/nl.ts"), "= {")),
             ("fa", pairs(include_str!("../i18n/locales/fa.ts"), "= {")),
             ("uk", pairs(include_str!("../i18n/locales/uk.ts"), "= {")),
@@ -1086,6 +1138,7 @@ mod tests {
             ("ru", pairs(include_str!("../i18n/locales/ru.ts"), "= {")),
             ("ko", pairs(include_str!("../i18n/locales/ko.ts"), "= {")),
             ("zh", pairs(include_str!("../i18n/locales/zh.ts"), "= {")),
+            ("zh-TW", pairs(include_str!("../i18n/locales/zh-TW.ts"), "= {")),
             ("nl", pairs(include_str!("../i18n/locales/nl.ts"), "= {")),
             ("fa", pairs(include_str!("../i18n/locales/fa.ts"), "= {")),
             ("uk", pairs(include_str!("../i18n/locales/uk.ts"), "= {")),
