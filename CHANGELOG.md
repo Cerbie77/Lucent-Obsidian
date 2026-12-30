@@ -2,6 +2,29 @@
 
 Changes applied in this fork on top of upstream **Lucent Obsidian v3.0.30** (`d78f438`), including ported fixes and features through upstream **v3.0.36** (`bf62133`).
 
+## [3.0.52] - 2026-12-30
+
+### Fixes
+- **Remove 1px Colored Border Lines Around Dock Icons (`crates/lucent-render/src/ui.wgsl`)**: Replaced screen-space `dpdx`/`dpdy` texture gradients with exact analytical gradients for axis-aligned quads. Previously, DX12 FXC sank the derivative calls into the quad-bounds check and read inactive 2×2 helper lanes on odd-aligned edges, sampling the 1×1/2×2 mip level as a thin colored box around icons.
+- **Keep Classic Bluetooth Speakers Connected (`crates/lucent-core/src/win32/bluetooth.rs`)** *(upstream #349)*: Restricted BLE GATT battery queries strictly to Bluetooth LE nodes (`BTHLE\\`) so Classic Bluetooth (`BTHENUM\\`) A2DP speakers are never opened/closed on every poll, and added a 15-minute backoff for BLE devices that do not expose a GATT Battery Service.
+- **Restore Minimized Fullscreen & Maximized Windows Properly (`crates/lucent-core/src/win32/apps_enum.rs`, `crates/lucent-core/src/win32/window_previews.rs`)** *(upstream #339)*: Restoring minimized windows from the dock or hover previews now checks `GetWindowPlacement` (`WPF_RESTORETOMAXIMIZED`) and sends `WM_SYSCOMMAND` `SC_RESTORE` first (matching the Windows taskbar) so maximized and fullscreen apps reopen at their proper size.
+- **Keep Synced Lyrics on Track Crossfade / DJ / Session Switches (`crates/lucent-core/src/win32/media_smtc.rs`)** *(upstream #299)*: Refreshes the SMTC timeline inside the safe WinRT `MediaPropertiesChanged` callback and re-anchors stale `LastUpdatedTime` values when a new track starts, preventing lyrics from lagging behind by the crossfade length.
+- **Clear Stale Liquid Glass Previews on Secondary Monitors (`crates/lucent-core/src/graphics/dxgi_capture.rs`)** *(upstream #345)*: Prevented the secondary-monitor DXGI capture loop from republishing an outdated or larger frame buffer on wait timeouts when a hover preview or flyout closes.
+- **Eliminate Window Flashing When Pressing the Windows Key (`crates/lucent-core/src/win32/win_key.rs`)** *(upstream #333)*: Stopped forcing an extra `SetForegroundWindow` bounce on the dock before Start opens cleanly once, eliminating app focus flashes on Windows-key presses.
+- **Full-Width App Strip Scroll Clip Alignment (`crates/lucent-app/src/dock.rs`, `crates/lucent-app/src/ui/layout.rs`)**: Aligned the app strip clip box with the centered/scrolled app slots on full-width bars so icons never clip prematurely.
+
+### Features
+- **Dock App Overflow — Shrink-to-Fit Mode**: Added a **Dock App Overflow** setting (`Scrollable Strip` vs `Shrink to Fit`) so bars with many open apps can smoothly shrink icons to keep everything visible at once instead of cutting off or scrolling.
+- **First-Tap Touchscreen Support** *(upstream #238)*: Added native touch-tap and touch-scroll handling across the dock and floating panels, plus per-shape window region clipping on touch-capable displays so the very first finger tap lands directly on the dock while keeping non-touch desktop behavior completely untouched.
+- **Screens Off Quick Action** *(upstream #318)*: Turn off monitors directly from the Power menu or Brightness flyout.
+- **Spatial Audio Selector** *(upstream #243)*: Switch Windows Spatial Audio modes directly from the Volume flyout.
+- **NetEase Cloud Music Support** *(upstream #260)*: Native NetEase Cloud Music lyrics and media integration.
+- **Windows 11 Snap Groups in Alt+Tab** *(upstream #321)*: Group and restore snapped window layouts together in Lucent's Alt+Tab switcher.
+- **Floating Glass Spotlight Search** *(upstream #293)*: Optional center-screen floating glass search bar.
+- **Opt-In Local MCP Server** *(upstream #252)*: Local loopback MCP server allowing AI assistants to inspect and configure Lucent when enabled in Settings.
+- **Floating Player Stage & Like-Song Parity**: Added one-click Lucent Stage and Like-Song controls to the expanded floating media card.
+- **Traditional Chinese (`zh-TW`) Localization** *(upstream #274)*: Full Traditional Chinese UI translations.
+
 ## [3.0.51] - 2026-12-30 (`80a8f97` .. `v3.0.51`)
 
 ### Fixes
