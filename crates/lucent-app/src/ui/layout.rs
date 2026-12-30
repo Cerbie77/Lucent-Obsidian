@@ -90,7 +90,7 @@ pub fn app_icon(size: &Size) -> f32 {
     let base = size.icon * 1.15;
     // Keep 1 px of air plus the 3 px running dot inside the bar at any height.
     let max_icon = (size.height - 8.0).max(14.0);
-    (base * size.app_icon_scale.clamp(0.7, 1.3)).min(max_icon).max(14.0)
+    (base * size.app_icon_scale.clamp(0.35, 1.3)).min(max_icon).max(14.0)
 }
 
 pub fn slot_width(size: &Size) -> f32 {
