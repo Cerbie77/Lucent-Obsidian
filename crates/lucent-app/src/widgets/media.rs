@@ -220,8 +220,8 @@ impl Media {
 
     pub(crate) fn badge(&mut self, ui: &mut Ui, r: [f32; 4], m: &Value) {
         let Some(until) = self.badge_until else { return };
-        // A dock tile: the dock shows it on its glass drop.
-        if Instant::now() >= until || (ui.dock_lyric.is_some() && ui.cx.settings.glass_volume()) {
+        // A dock tile: the dock shows it on its glass drop (#359).
+        if Instant::now() >= until || (ui.on_bar && ui.cx.settings.glass_volume()) {
             self.badge_until = None;
             return;
         }
@@ -1061,6 +1061,31 @@ mod tests {
         input.cursor = (50.0, 16.0);
         input.wheel = 1.0;
         assert!(!with_data(&mut input, lucent_core::i18n::Lang::En, &data, &mut acts, |ui| media.wheel(ui, pill, &m)), "off the pill");
+    }
+
+    #[test]
+    fn a_dock_tile_leaves_its_volume_to_the_glass_drop() {
+        use crate::widgets::ui::{Input, pointer::with_settings};
+        let mut data = crate::widgets::Data::default();
+        let m = json!({ "available": true, "status": "Playing", "title": "Song", "sourceApp": "Spotify.exe" });
+        data.apply("mixer", json!([{ "pid": 7, "exe": "Spotify.exe", "volume": 40.0 }]));
+        let r = [0.0, 0.0, 230.0, 32.0];
+        let run = |volume_drop: bool, on_bar: bool| {
+            let mut settings = lucent_core::storage::settings::Settings::default();
+            settings.volume_drop = volume_drop;
+            let (mut media, mut input, mut acts) = (Media::default(), Input::default(), Vec::new());
+            input.cursor = (100.0, 16.0);
+            input.wheel = 1.0;
+            with_settings(&mut input, lucent_core::i18n::Lang::En, &data, &settings, &mut acts, |ui| {
+                ui.on_bar = on_bar;
+                media.wheel(ui, r, &m);
+                media.badge(ui, r, &m);
+            });
+            media.level()
+        };
+        assert_eq!(run(true, true), None, "dock tile suppresses its badge when glass drop is on");
+        assert_eq!(run(true, false), Some(42.0), "floating card keeps its badge");
+        assert_eq!(run(false, true), Some(42.0), "dock tile keeps its badge when glass drop is off");
     }
 
     #[test]
